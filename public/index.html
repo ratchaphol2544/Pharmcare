@@ -1,0 +1,1878 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Antibiotic Clinical TDM & Full PK Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+        .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+        .gradient-header { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%); }
+        .tab-btn.active { background:#10b981; color:#022c22; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-12">
+
+    <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0">
+        <div class="bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-3 text-sm font-medium">
+            <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+            <span id="toastMessage">บันทึกเรียบร้อย</span>
+        </div>
+    </div>
+
+    <header class="gradient-header text-white shadow-lg py-4 px-4 mb-5">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-3">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold flex items-center gap-3">
+                    <i class="fa-solid fa-staff-snake text-emerald-400"></i>
+                    Antibiotic Clinical TDM & Full PK Tool
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                    Vancomycin, Gentamicin & Amikacin • Empirical / 1-2 Level / Bayesian (MAP) • HD · PD · CRRT • Case Dashboard
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="tabBtnCalc" onclick="showTab('calc')" class="tab-btn active px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-slate-700 text-white transition"><i class="fa-solid fa-calculator mr-1"></i> คำนวณ</button>
+                <button id="tabBtnDash" onclick="showTab('dash')" class="tab-btn px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-slate-700 text-white transition"><i class="fa-solid fa-table-columns mr-1"></i> Dashboard เคส <span id="dashCount" class="ml-1 bg-white/20 px-1.5 rounded">0</span></button>
+                <button id="cloudBadge" onclick="cloudSync(true)" class="px-3 py-2 rounded-lg text-xs font-semibold text-white bg-slate-700" title="ซิงก์กับ Cloudflare"><i class="fa-solid fa-cloud mr-1"></i><span id="cloudText">Cloud: …</span></button>
+                <button onclick="downloadStandaloneHTML()" class="px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-amber-500 hover:bg-amber-600 text-slate-950 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-download"></i> .html
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================== CALCULATOR TAB ===================== -->
+    <main id="tabCalc" class="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <section class="lg:col-span-5 space-y-5">
+
+            <!-- Case panel -->
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-2">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-bed-pulse text-rose-600"></i> เคสผู้ป่วย (Bed / AN)
+                </h2>
+                <div class="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">Bed</label>
+                        <input type="text" id="caseBed" placeholder="เช่น 5/12" class="w-full p-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">AN</label>
+                        <input type="text" id="caseAN" placeholder="เช่น 68-012345" class="w-full p-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">หมายเหตุ/ชื่อย่อ</label>
+                        <input type="text" id="caseNote" placeholder="ไม่บังคับ" class="w-full p-2 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 text-xs">
+                    <select id="caseLoad" onchange="loadCaseFromSelect()" class="flex-1 min-w-[140px] p-2 border border-slate-300 rounded-lg">
+                        <option value="">— เปิดเคสที่บันทึกไว้ —</option>
+                    </select>
+                    <button onclick="newCase()" class="px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-semibold"><i class="fa-solid fa-file-circle-plus mr-1"></i>เคสใหม่</button>
+                    <button onclick="saveCase()" class="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold"><i class="fa-solid fa-floppy-disk mr-1"></i>คำนวณ + บันทึกเคส</button>
+                </div>
+                <div id="caseStatus" class="text-[11px] text-slate-500"></div>
+            </div>
+
+            <!-- Drug & population -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                <div>
+                    <label for="drugChoice" class="block text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">
+                        <i class="fa-solid fa-pills mr-1"></i> เลือกยาปฏิชีวนะ (Select Antibiotic)
+                    </label>
+                    <select id="drugChoice" onchange="onDrugChange()" class="w-full p-2.5 bg-emerald-50/70 border border-emerald-300 rounded-lg font-bold text-slate-800 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <option value="vanco">Vancomycin (Glycopeptide)</option>
+                        <option value="gentamicin">Gentamicin (Aminoglycoside)</option>
+                        <option value="amikacin">Amikacin (Aminoglycoside)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="population" class="block text-xs font-bold uppercase tracking-wider text-purple-700 mb-2">
+                        <i class="fa-solid fa-kidneys mr-1"></i> กลุ่มผู้ป่วย / การทดแทนไต
+                    </label>
+                    <select id="population" onchange="onPopulationChange()" class="w-full p-2.5 bg-purple-50/70 border border-purple-300 rounded-lg font-semibold text-slate-800 text-sm">
+                        <option value="standard">ทั่วไป (ใช้ SCr / CrCl)</option>
+                        <option value="hd">Intermittent HD (ฟอกเลือด)</option>
+                        <option value="pd">PD (ล้างไตทางหน้าท้อง)</option>
+                        <option value="crrt">CRRT (CVVH / CVVHD / CVVHDF)</option>
+                    </select>
+                    <p id="popNote" class="text-[11px] text-slate-500 mt-1 hidden"></p>
+                </div>
+            </div>
+
+            <!-- 1. Patient -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                <h2 class="text-base font-bold text-slate-800 border-b pb-2 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-user-doctor text-blue-600"></i>
+                    1. ข้อมูลผู้ป่วย & ค่าไต (SCr)
+                </h2>
+                <div class="grid grid-cols-2 gap-3 text-xs sm:text-sm">
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">เพศ (Gender)</label>
+                        <select id="gender" class="w-full p-2 border border-slate-300 rounded-lg">
+                            <option value="male">ชาย (Male)</option>
+                            <option value="female">หญิง (Female)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">อายุ (Age - years)</label>
+                        <input type="number" id="age" value="55" class="w-full p-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">ส่วนสูง (Height - cm)</label>
+                        <input type="number" id="height" value="170" class="w-full p-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">น้ำหนักจริง (TBW - kg)</label>
+                        <input type="number" id="weight" value="70" class="w-full p-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div class="col-span-2" id="scrWrap">
+                        <label class="block font-medium text-slate-700 mb-1">Serum Creatinine (SCr - mg/dL)</label>
+                        <input type="number" step="0.01" id="scr" value="1.1" class="w-full p-2 border border-slate-300 rounded-lg font-bold text-emerald-800 bg-emerald-50/50">
+                    </div>
+                </div>
+
+                <!-- RRT common -->
+                <div id="boxResidual" class="hidden mt-3 bg-purple-50 border border-purple-200 rounded-lg p-3 text-xs">
+                    <label class="block font-medium text-slate-700 mb-1">Residual renal function (CrCl เหลือ, mL/min) — 0 ถ้า anuric</label>
+                    <input type="number" step="0.1" id="resCrCl" value="0" class="w-full p-2 border border-purple-300 rounded-lg">
+                    <p class="text-[11px] text-slate-500 mt-1">ในกลุ่ม HD/PD/CRRT ไม่ใช้ SCr คำนวณ CrCl (ไม่ steady-state) ใช้เฉพาะค่าไตที่เหลือ</p>
+                </div>
+
+                <!-- HD -->
+                <div id="boxHD" class="hidden mt-3 bg-violet-50 border border-violet-300 rounded-lg p-3 text-xs space-y-2">
+                    <p class="font-bold text-violet-900"><i class="fa-solid fa-droplet mr-1"></i> Intermittent Hemodialysis</p>
+                    <div>
+                        <label class="block text-slate-700 mb-1">วันที่ฟอกเลือด</label>
+                        <div class="flex flex-wrap gap-2" id="hdDaysBox">
+                            <label class="flex items-center gap-1"><input type="checkbox" id="hdDay1" checked> จ</label>
+                            <label class="flex items-center gap-1"><input type="checkbox" id="hdDay2"> อ</label>
+                            <label class="flex items-center gap-1"><input type="checkbox" id="hdDay3" checked> พ</label>
+                            <label class="flex items-center gap-1"><input type="checkbox" id="hdDay4"> พฤ</label>
+                            <label class="flex items-center gap-1"><input type="checkbox" id="hdDay5" checked> ศ</label>
+                            <label class="flex items-center gap-1"><input type="checkbox" id="hdDay6"> ส</label>
+                            <label class="flex items-center gap-1"><input type="checkbox" id="hdDay0"> อา</label>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-slate-700 mb-1">เริ่มฟอก (เวลา)</label>
+                            <input type="time" id="hdStart" value="08:00" class="w-full p-1.5 bg-white border border-violet-300 rounded">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">นาน (ชม.)</label>
+                            <input type="number" step="0.5" id="hdDur" value="4" class="w-full p-1.5 bg-white border border-violet-300 rounded">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">ตัวกรอง</label>
+                            <select id="hdFlux" onchange="onFluxChange()" class="w-full p-1.5 bg-white border border-violet-300 rounded">
+                                <option value="high">High-flux</option>
+                                <option value="low">Low-flux</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-slate-700 mb-1">CL ของ HD ต่อ vancomycin (L/hr ขณะฟอก) — ค่าประมาณ ปรับ/คาลิเบรตได้</label>
+                        <input type="number" step="0.1" id="clHD" value="5" class="w-full p-1.5 bg-white border border-violet-300 rounded font-bold">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-700 mb-1">เป้า pre-HD ต่ำ (mcg/mL)</label>
+                            <input type="number" step="0.5" id="hdTargetLo" value="15" class="w-full p-1.5 bg-white border border-violet-300 rounded">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">เป้า pre-HD สูง (mcg/mL)</label>
+                            <input type="number" step="0.5" id="hdTargetHi" value="20" class="w-full p-1.5 bg-white border border-violet-300 rounded">
+                        </div>
+                    </div>
+                    <div class="bg-white border border-violet-200 rounded p-2 space-y-1.5">
+                        <p class="font-semibold text-violet-900">คาลิเบรต CL_HD จากระดับยาจริง (ไม่บังคับ)</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="number" step="0.01" id="hdPre" placeholder="Pre-HD level" class="p-1.5 border border-violet-300 rounded">
+                            <input type="number" step="0.01" id="hdPost" placeholder="Post-HD level (≥4 ชม. หลังฟอก ลด rebound)" class="p-1.5 border border-violet-300 rounded">
+                        </div>
+                        <button onclick="calibrateHD()" class="w-full py-1.5 rounded bg-violet-600 hover:bg-violet-700 text-white font-semibold">คำนวณ CL_HD จาก Pre/Post</button>
+                    </div>
+                    <p class="text-[11px] text-slate-500">ขนาดยา Maintenance ในโหมดนี้ = ให้ <b>หลังฟอกเลือดทุกครั้ง</b> (เริ่มให้เมื่อสิ้นสุดการฟอก)</p>
+                </div>
+
+                <!-- CRRT -->
+                <div id="boxCRRT" class="hidden mt-3 bg-sky-50 border border-sky-300 rounded-lg p-3 text-xs space-y-2">
+                    <p class="font-bold text-sky-900"><i class="fa-solid fa-gauge-high mr-1"></i> CRRT</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-700 mb-1">Mode</label>
+                            <select id="crrtMode" class="w-full p-1.5 bg-white border border-sky-300 rounded">
+                                <option value="cvvh">CVVH</option>
+                                <option value="cvvhd">CVVHD</option>
+                                <option value="cvvhdf" selected>CVVHDF</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">Total effluent (mL/hr)</label>
+                            <input type="number" id="crrtEff" value="2000" oninput="updateCrrtCl()" class="w-full p-1.5 bg-white border border-sky-300 rounded">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">Sieving/Saturation coef. (S)</label>
+                            <input type="number" step="0.05" id="crrtSc" value="0.7" oninput="updateCrrtCl()" class="w-full p-1.5 bg-white border border-sky-300 rounded">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">Downtime / filter loss (%)</label>
+                            <input type="number" step="1" id="crrtDown" value="0" oninput="updateCrrtCl()" class="w-full p-1.5 bg-white border border-sky-300 rounded">
+                        </div>
+                    </div>
+                    <p class="text-slate-700">CL จาก CRRT = effluent × S × (1 − downtime) = <b id="crrtClOut">—</b></p>
+                    <p class="text-[11px] text-slate-500">S ของ vancomycin ที่รายงาน ≈ 0.7 (CVVHDF); ถ้า pre-dilution ให้ปรับ effluent/S ลง</p>
+                </div>
+
+                <!-- PD -->
+                <div id="boxPD" class="hidden mt-3 bg-amber-50 border border-amber-300 rounded-lg p-3 text-xs space-y-2">
+                    <p class="font-bold text-amber-900"><i class="fa-solid fa-bucket mr-1"></i> Peritoneal Dialysis</p>
+                    <div>
+                        <label class="block text-slate-700 mb-1">CL ผ่านน้ำยา PD (L/hr) — ค่าเริ่มต้น 0 ปรับตามระดับยาจริง</label>
+                        <input type="number" step="0.05" id="pdCl" value="0" class="w-full p-1.5 bg-white border border-amber-300 rounded">
+                    </div>
+                    <p class="text-[11px] text-slate-600">ขนาดยาคำนวณเหมือนให้ทาง IV (เวลา infusion = เวลา dwell ถ้าให้ IP) โมเดลไม่คำนวณ bioavailability ของ IP ควรยืนยันด้วยระดับยา random (แนวทาง ISPD: IP 15–30 mg/kg ทุก 5–7 วัน และเจาะระดับเพื่อ redose)</p>
+                </div>
+            </div>
+
+            <!-- 2. Mode & regimen -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                <h2 class="text-base font-bold text-slate-800 border-b pb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-emerald-600"></i>
+                    2. โหมดการคำนวณ TDM & ขนาดยา
+                </h2>
+
+                <div>
+                    <label class="block mb-1 text-xs sm:text-sm font-bold text-slate-700">รูปแบบการคำนวณ (Calculation Mode):</label>
+                    <select id="calculationMode" onchange="toggleTDMInputs()" class="w-full p-2 border border-slate-300 rounded-lg text-xs sm:text-sm font-semibold text-slate-700">
+                        <option value="empirical">1. Empirical (Population PK)</option>
+                        <option value="level1">2. 1-Level (ใช้ Vd เดิม/ประชากร + ระดับยา 1 จุด)</option>
+                        <option value="level2">3. 2-Level Peak & Trough (หา Vd + ke ของผู้ป่วย)</option>
+                        <option value="bayes">4. Bayesian (MAP) — หลายระดับยา</option>
+                    </select>
+                </div>
+
+                <!-- 1-Level -->
+                <div id="boxLevel1" class="hidden bg-emerald-50/90 border border-emerald-300 p-3 rounded-lg text-xs space-y-2">
+                    <p class="font-bold text-emerald-900"><i class="fa-solid fa-vial mr-1"></i> ระดับยา Trough/Random & วัน-เวลาที่เจาะ:</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-700 mb-1">Level (mcg/mL)</label>
+                            <input type="number" step="0.01" id="measTrough1" placeholder="เช่น 13.15" class="w-full p-1.5 bg-white border border-emerald-300 rounded font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">วันที่เจาะ</label>
+                            <input type="date" id="trough1Date" class="w-full p-1 bg-white border border-emerald-300 rounded text-[10px]">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-slate-700 mb-1">เวลาเจาะ</label>
+                            <input type="time" id="trough1Time" value="07:30" class="w-full p-1.5 bg-white border border-emerald-300 rounded">
+                        </div>
+                    </div>
+                    <div class="bg-white border border-emerald-200 rounded p-2 space-y-1.5">
+                        <label class="block text-slate-700 font-semibold">Vd ที่ใช้ (ค่าไม่ถูก fit ใหม่)</label>
+                        <select id="vdSource" onchange="toggleTDMInputs()" class="w-full p-1.5 border border-emerald-300 rounded">
+                            <option value="pop">Population (คำนวณจากน้ำหนัก)</option>
+                            <option value="saved">Vd เดิมของผู้ป่วย (จากเคสที่บันทึก)</option>
+                            <option value="manual">ระบุเอง</option>
+                        </select>
+                        <input type="number" step="0.1" id="vdManual" placeholder="Vd (L)" class="hidden w-full p-1.5 border border-emerald-300 rounded">
+                        <p id="savedVdInfo" class="text-[11px] text-slate-500"></p>
+                    </div>
+                </div>
+
+                <!-- 2-Level -->
+                <div id="boxLevel2" class="hidden bg-blue-50/90 border border-blue-300 p-3 rounded-lg text-xs space-y-2">
+                    <p class="font-bold text-blue-900"><i class="fa-solid fa-vials mr-1"></i> ระดับยา Peak & Trough พร้อมวัน-เวลาเจาะ:</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-700 mb-1">Peak Level (mcg/mL)</label>
+                            <input type="number" step="0.01" id="measPeak2" placeholder="เช่น 28.5" class="w-full p-1.5 bg-white border border-blue-300 rounded font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">วันที่เจาะ Peak</label>
+                            <input type="date" id="peak2Date" class="w-full p-1 bg-white border border-blue-300 rounded text-[10px]">
+                        </div>
+                        <div class="col-span-2 mb-1">
+                            <label class="block text-slate-700 mb-1">เวลาเจาะ Peak</label>
+                            <input type="time" id="peak2Time" value="10:00" class="w-full p-1.5 bg-white border border-blue-300 rounded">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">Trough Level (mcg/mL)</label>
+                            <input type="number" step="0.01" id="measTrough2" placeholder="เช่น 10.2" class="w-full p-1.5 bg-white border border-blue-300 rounded font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 mb-1">วันที่เจาะ Trough</label>
+                            <input type="date" id="trough2Date" class="w-full p-1 bg-white border border-blue-300 rounded text-[10px]">
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-slate-700 mb-1">เวลาเจาะ Trough</label>
+                            <input type="time" id="trough2Time" value="07:30" class="w-full p-1.5 bg-white border border-blue-300 rounded">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bayesian -->
+                <div id="boxBayes" class="hidden bg-fuchsia-50/90 border border-fuchsia-300 p-3 rounded-lg text-xs space-y-2">
+                    <p class="font-bold text-fuchsia-900"><i class="fa-solid fa-brain mr-1"></i> Bayesian (MAP) — ใส่ระดับยาได้ตั้งแต่ 1 จุดขึ้นไป</p>
+                    <div id="bayRows" class="space-y-1.5"></div>
+                    <button onclick="addBayesRow()" class="w-full py-1.5 rounded bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-semibold"><i class="fa-solid fa-plus mr-1"></i>เพิ่มระดับยา</button>
+                    <details class="bg-white border border-fuchsia-200 rounded p-2">
+                        <summary class="cursor-pointer font-semibold text-fuchsia-900">ตั้งค่า Prior / ความคลาดเคลื่อน (ขั้นสูง)</summary>
+                        <div class="grid grid-cols-2 gap-2 mt-2">
+                            <div>
+                                <label class="block text-slate-700 mb-1">IIV ของ CL (%CV)</label>
+                                <input type="number" id="priorCL" value="30" class="w-full p-1.5 border border-fuchsia-300 rounded">
+                            </div>
+                            <div>
+                                <label class="block text-slate-700 mb-1">IIV ของ Vd (%CV)</label>
+                                <input type="number" id="priorV" value="25" class="w-full p-1.5 border border-fuchsia-300 rounded">
+                            </div>
+                            <div>
+                                <label class="block text-slate-700 mb-1">Residual แบบ proportional (%)</label>
+                                <input type="number" id="errProp" value="20" class="w-full p-1.5 border border-fuchsia-300 rounded">
+                            </div>
+                            <div>
+                                <label class="block text-slate-700 mb-1">Residual แบบ additive (mcg/mL)</label>
+                                <input type="number" step="0.1" id="errAdd" value="1" class="w-full p-1.5 border border-fuchsia-300 rounded">
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">Prior ของ CL/Vd = ค่า population ของเครื่องมือนี้ (Matzke / L/kg) ตัวเลข IIV และ residual เป็นช่วงค่าทั่วไปจากงานตีพิมพ์ ปรับให้ตรงกับโมเดลที่ใช้จริงในโรงพยาบาล</p>
+                    </details>
+                </div>
+
+                <!-- LD -->
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs space-y-2">
+                    <label class="font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" id="useLoadingDose" onchange="toggleLoadingDoseInput()" class="rounded text-emerald-600" checked>
+                        ให้ยาขนาดโหลด (Loading Dose)
+                    </label>
+                    <div id="loadingDoseBox" class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-600 mb-1">LD Dose (mg)</label>
+                            <input type="number" id="loadingDoseVal" value="750" class="w-full p-1.5 bg-white border border-slate-300 rounded">
+                        </div>
+                        <div>
+                            <label class="block text-slate-600 mb-1">เวลาเริ่ม LD</label>
+                            <div class="flex gap-1">
+                                <input type="date" id="ldDate" class="w-3/5 p-1 bg-white border border-slate-300 rounded text-[10px]">
+                                <input type="time" id="ldTime" value="16:00" class="w-2/5 p-1 bg-white border border-slate-300 rounded text-[10px]">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 text-xs space-y-2">
+                    <span class="font-bold text-slate-700 block">เริ่ม Maintenance Dose (โดสแรกของ maintenance)</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-600 mb-1">วันที่เริ่ม Maint.</label>
+                            <input type="date" id="maintDate" class="w-full p-1 bg-white border border-slate-300 rounded text-[10px]">
+                        </div>
+                        <div>
+                            <label class="block text-slate-600 mb-1">เวลาเริ่ม Maint.</label>
+                            <input type="time" id="maintTime" value="10:00" class="w-full p-1 bg-white border border-slate-300 rounded text-[10px]">
+                        </div>
+                    </div>
+                    <p id="maintHdNote" class="hidden text-[11px] text-violet-700">โหมด HD: ให้ยา post-HD ของรอบฟอกแรกที่สิ้นสุดหลังเวลานี้</p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                        <label id="doseLabel" class="block font-medium text-slate-700 mb-1">Maint. (mg)</label>
+                        <input type="number" id="dose" value="750" class="w-full p-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div id="intervalWrap">
+                        <label class="block font-medium text-slate-700 mb-1">Interval (hr)</label>
+                        <input type="number" id="interval" value="12" class="w-full p-2 border border-slate-300 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block font-medium text-slate-700 mb-1">Infusion (hr)</label>
+                        <input type="number" step="0.1" id="tinf" value="2.0" class="w-full p-2 border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+
+                <div id="micGroup" class="text-xs">
+                    <label class="block font-medium text-slate-700 mb-1">Target MIC (mcg/mL)</label>
+                    <input type="number" step="0.1" id="mic" value="1.0" class="w-full p-2 border border-slate-300 rounded-lg">
+                </div>
+
+                <button onclick="calculateTDM()" class="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-chart-line"></i> คำนวณ TDM
+                </button>
+            </div>
+
+            <!-- Sampling guide -->
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                <details open>
+                    <summary class="cursor-pointer text-base font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-syringe text-rose-600"></i> ตัวอย่างเวลาเจาะที่ถูกต้อง (ตามโมเดล/กลุ่มที่เลือก)</summary>
+                    <div id="sampleBody" class="mt-3 text-xs"></div>
+                </details>
+            </div>
+        </section>
+
+        <!-- RIGHT -->
+        <section class="lg:col-span-7 space-y-5">
+
+            <div id="placeholder" class="bg-white p-12 rounded-xl border border-slate-200 text-center text-slate-400">
+                <i class="fa-solid fa-clock-rotate-left text-5xl mb-3 text-slate-300"></i>
+                <p class="text-base font-medium text-slate-600">เลือกโหมด กรอกข้อมูล แล้วกดคำนวณ</p>
+                <p class="text-xs text-slate-400 mt-1">บันทึกเคสด้วย Bed/AN แล้วดูทุกเคสได้ที่แท็บ Dashboard</p>
+            </div>
+
+            <div id="resultBox" class="hidden space-y-5">
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+                        <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-flask text-blue-600"></i> ผลวิเคราะห์ Pharmacokinetics & ประเมิน Dose ปัจจุบัน
+                        </h3>
+                        <span id="out-method" class="text-[11px] bg-blue-100 text-blue-800 px-2.5 py-1 rounded-full font-semibold"></span>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                        <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
+                            <span class="text-slate-500 block">IBW / ABW</span>
+                            <span id="out-weights" class="font-bold text-slate-800 text-sm"></span>
+                        </div>
+                        <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
+                            <span class="text-slate-500 block" id="out-crcl-label">CrCl</span>
+                            <span id="out-crcl" class="font-bold text-blue-700 text-sm"></span>
+                        </div>
+                        <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
+                            <span class="text-slate-500 block">Vd & Clearance</span>
+                            <span id="out-vd-cl" class="font-bold text-slate-800 text-sm"></span>
+                        </div>
+                        <div class="p-2.5 bg-slate-50 rounded-lg border border-slate-200/70">
+                            <span class="text-slate-500 block">kₑ / t½</span>
+                            <span id="out-ke-thalf" class="font-bold text-slate-800 text-sm"></span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 text-white p-4 rounded-xl space-y-2 text-xs">
+                        <div class="flex flex-wrap justify-between items-center gap-3">
+                            <div>
+                                <span class="text-slate-400 block">Current Maintenance Regimen:</span>
+                                <span id="out-current-regimen" class="text-sm font-bold text-emerald-400"></span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-4">
+                                <div>
+                                    <span class="text-slate-400 block" id="out-cmaxcmin-label">SS Cmax / Cmin</span>
+                                    <span id="out-curr-cmax-cmin" class="font-bold text-sm text-sky-300"></span>
+                                </div>
+                                <div id="currAucBlock" class="border-l border-slate-700 pl-4">
+                                    <span class="text-slate-400 block" id="out-auc-label">Current AUC₂₄ / AUC₂₄:MIC</span>
+                                    <span id="out-curr-auc" class="font-bold text-sm text-amber-300"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="targetDoseLine" class="hidden text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-lg p-2.5 font-semibold"></div>
+                    <div id="bloodDrawAlert" class="p-4 rounded-xl text-xs space-y-2 border"></div>
+                </div>
+
+                <!-- Fit table -->
+                <div id="fitCard" class="hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-2"><i class="fa-solid fa-crosshairs text-fuchsia-600"></i> ระดับยาที่วัด vs โมเดล <span id="fitTitle" class="text-[11px] font-normal text-slate-500"></span></h3>
+                    <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead><tr class="bg-slate-100 text-slate-700"><th class="p-2">เวลา</th><th class="p-2">Observed</th><th class="p-2">Predicted</th><th class="p-2">Error</th></tr></thead><tbody id="fitBody" class="divide-y divide-slate-100"></tbody></table></div>
+                    <div id="priorPost" class="mt-2 text-[11px] text-slate-600"></div>
+                </div>
+
+                <!-- Trapezoid card -->
+                <div id="trapCard" class="hidden bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-2"><i class="fa-solid fa-chart-area text-amber-600"></i> AUC แบบ Trapezoidal (linear-up / log-down) <span id="trapSrc" class="text-[11px] font-normal text-slate-500"></span></h3>
+                    <div id="trapBody" class="text-xs space-y-1"></div>
+                </div>
+
+                <!-- HD card -->
+                <div id="hdCard" class="hidden bg-white p-5 rounded-xl shadow-sm border border-violet-200">
+                    <h3 class="text-sm font-bold text-violet-900 flex items-center gap-2 mb-2"><i class="fa-solid fa-droplet"></i> HD — Steady-state ราย session (สัปดาห์ท้ายของการจำลอง)</h3>
+                    <div id="hdBody" class="text-xs space-y-2"></div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <div class="border-b pb-2.5 mb-3">
+                        <h3 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-table-list text-purple-600"></i> ตารางเปรียบเทียบ Regimen (ทศนิยม 2 ตำแหน่ง)
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead id="regimenTableHead"></thead>
+                            <tbody id="regimenTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-2.5">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-clipboard-check text-blue-600"></i> Pharmacist Progress Note
+                        </h3>
+                        <button onclick="copyProgressNote()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-copy"></i> คัดลอก Note
+                        </button>
+                    </div>
+                    <textarea id="progressNoteText" readonly class="w-full h-52 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono-code text-slate-800 focus:outline-none resize-y"></textarea>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+                    <div class="flex justify-between items-center mb-3">
+                        <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-emerald-600"></i> กราฟระดับยา ตารางยา และจุดเจาะเลือดจริง
+                        </h3>
+                    </div>
+                    <div class="relative h-80 w-full">
+                        <canvas id="antibioticChart"></canvas>
+                    </div>
+                    <p id="chartNote" class="text-[11px] text-slate-500 mt-1"></p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================== DASHBOARD TAB ===================== -->
+    <main id="tabDash" class="hidden max-w-7xl mx-auto px-4 space-y-5">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs" id="dashTiles"></div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center gap-2 text-xs">
+            <input id="dashSearch" oninput="renderDashboard()" placeholder="ค้นหา Bed / AN / หมายเหตุ" class="p-2 border border-slate-300 rounded-lg flex-1 min-w-[160px]">
+            <select id="dashDrug" onchange="renderDashboard()" class="p-2 border border-slate-300 rounded-lg">
+                <option value="">ทุกยา</option>
+                <option value="vanco">Vancomycin</option>
+                <option value="gentamicin">Gentamicin</option>
+                <option value="amikacin">Amikacin</option>
+            </select>
+            <select id="dashStatus" onchange="renderDashboard()" class="p-2 border border-slate-300 rounded-lg">
+                <option value="">ทุกสถานะ AUC</option>
+                <option value="low">ต่ำกว่าเป้า</option>
+                <option value="ok">ในเป้า</option>
+                <option value="high">สูงกว่าเป้า</option>
+            </select>
+            <label class="flex items-center gap-1"><input type="checkbox" id="dashStopped" onchange="renderDashboard()"> แสดงเคสที่จบแล้ว</label>
+            <button onclick="exportCases()" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-semibold"><i class="fa-solid fa-file-export mr-1"></i>Export</button>
+            <label class="px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 font-semibold cursor-pointer"><i class="fa-solid fa-file-import mr-1"></i>Import<input type="file" accept="application/json" class="hidden" onchange="importCases(event)"></label>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-700 mb-2"><i class="fa-solid fa-chart-column text-emerald-600 mr-1"></i> AUC₂₄/MIC ล่าสุดของแต่ละเตียง (Vancomycin)</h3>
+            <div class="relative h-64"><canvas id="dashChart"></canvas></div>
+            <p class="text-[11px] text-slate-500 mt-1">เป้า 400–600 (ASHP/IDSA 2020) · สีเขียว = ในเป้า, เหลือง = ต่ำ, แดง = สูง</p>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 text-slate-700 uppercase font-semibold">
+                    <tr>
+                        <th class="p-2.5">Bed</th><th class="p-2.5">AN</th><th class="p-2.5">ยา / กลุ่ม</th>
+                        <th class="p-2.5">Regimen</th><th class="p-2.5">Vd (L)</th><th class="p-2.5">CL (L/h)</th>
+                        <th class="p-2.5">AUC₂₄ (/MIC)</th><th class="p-2.5">วิธี</th><th class="p-2.5">อัปเดต</th><th class="p-2.5">จัดการ</th>
+                    </tr>
+                </thead>
+                <tbody id="dashBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+        </div>
+        <p class="text-[11px] text-slate-500"><i class="fa-solid fa-lock mr-1"></i><span id="cloudNote"></span> · เก็บเฉพาะ Bed/AN/ข้อมูลคำนวณ ไม่ควรใส่ชื่อ-นามสกุลจริง · ควร Export สำรองเป็นระยะ และตรวจนโยบายข้อมูลผู้ป่วยของโรงพยาบาลก่อนใช้งานจริง</p>
+    </main>
+
+    <script>
+        /* =====================================================================
+           Constants & helpers
+        ===================================================================== */
+        const HR = 3600000;
+        const AUC_LO = 400, AUC_HI = 600;           // ASHP/IDSA 2020 AUC24/MIC target
+        const STORE_KEY = 'tdmCases_v1';
+        let myChart = null, dashChart = null;
+        let currentCase = null;                      // เคสที่เปิดอยู่ (record)
+        let lastResult = null;                       // ผลคำนวณล่าสุด
+
+        const pad2 = n => String(n).padStart(2, '0');
+        const f1 = x => (isFinite(x) ? x.toFixed(1) : '—');
+        const f2 = x => (isFinite(x) ? x.toFixed(2) : '—');
+        const el = id => document.getElementById(id);
+        const numv = id => parseFloat(el(id).value);
+
+        function localDateStr(d = new Date()) {
+            return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+        }
+        function fmtDT(d) {
+            return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+        }
+        function parseDT(dateStr, timeStr) { return new Date(`${dateStr}T${timeStr || '00:00'}`); }
+
+        function showToast(msg, isErr = false) {
+            const banner = el('toastBanner');
+            if (!banner) return;
+            el('toastMessage').textContent = msg;
+            el('toastIcon').className = isErr
+                ? "fa-solid fa-circle-exclamation text-rose-400 text-base"
+                : "fa-solid fa-circle-check text-emerald-400 text-base";
+            banner.classList.remove('hidden', 'translate-y-4', 'opacity-0');
+            setTimeout(() => {
+                banner.classList.add('translate-y-4', 'opacity-0');
+                setTimeout(() => banner.classList.add('hidden'), 300);
+            }, 3800);
+        }
+
+        function bisect(f, lo, hi, iters = 100) {
+            // f(lo) และ f(hi) ต้องมีเครื่องหมายตรงข้ามกัน
+            let flo = f(lo);
+            for (let i = 0; i < iters; i++) {
+                const mid = (lo + hi) / 2;
+                const fm = f(mid);
+                if ((fm > 0) === (flo > 0)) { lo = mid; flo = fm; } else { hi = mid; }
+            }
+            return (lo + hi) / 2;
+        }
+
+        function nelderMead(fn, x0, step, maxIter = 400, tol = 1e-10) {
+            const n = x0.length;
+            let sx = [x0.slice()];
+            for (let i = 0; i < n; i++) { const x = x0.slice(); x[i] += step; sx.push(x); }
+            let fv = sx.map(fn);
+            for (let it = 0; it < maxIter; it++) {
+                const idx = fv.map((_, i) => i).sort((a, b) => fv[a] - fv[b]);
+                sx = idx.map(i => sx[i]); fv = idx.map(i => fv[i]);
+                if (Math.abs(fv[n] - fv[0]) < tol) break;
+                const c = new Array(n).fill(0);
+                for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c[j] += sx[i][j] / n;
+                const worst = sx[n];
+                const refl = c.map((v, j) => v + (v - worst[j]));
+                const fr = fn(refl);
+                if (fr < fv[0]) {
+                    const exp = c.map((v, j) => v + 2 * (v - worst[j]));
+                    const fe = fn(exp);
+                    if (fe < fr) { sx[n] = exp; fv[n] = fe; } else { sx[n] = refl; fv[n] = fr; }
+                } else if (fr < fv[n - 1]) {
+                    sx[n] = refl; fv[n] = fr;
+                } else {
+                    const base = fr < fv[n] ? refl : worst;
+                    const con = c.map((v, j) => v + 0.5 * (base[j] - v));
+                    const fc = fn(con);
+                    if (fc < Math.min(fr, fv[n])) { sx[n] = con; fv[n] = fc; }
+                    else {
+                        for (let i = 1; i <= n; i++) {
+                            sx[i] = sx[i].map((v, j) => sx[0][j] + 0.5 * (v - sx[0][j]));
+                            fv[i] = fn(sx[i]);
+                        }
+                    }
+                }
+            }
+            const best = fv.indexOf(Math.min(...fv));
+            return { x: sx[best], f: fv[best] };
+        }
+
+        /* =====================================================================
+           PK engine — 1-compartment, IV infusion, time-varying clearance
+           model = { V, clBase, extra, clHD, infusions:[{s,e,rate}], hd:[{s,e}] }
+           (เวลาเป็นชั่วโมงนับจาก t0; แต่ละช่วงใช้ CL คงที่ → วิเคราะห์แบบ exact)
+        ===================================================================== */
+        function simulate(model, tEnd, opts = {}) {
+            const pts = new Set([0, tEnd]);
+            model.infusions.forEach(i => {
+                if (i.s >= 0 && i.s <= tEnd) pts.add(i.s);
+                if (i.e >= 0 && i.e <= tEnd) pts.add(i.e);
+            });
+            (model.hd || []).forEach(h => {
+                if (h.s >= 0 && h.s <= tEnd) pts.add(h.s);
+                if (h.e >= 0 && h.e <= tEnd) pts.add(h.e);
+            });
+            (opts.sample || []).forEach(t => { if (t >= 0 && t <= tEnd) pts.add(t); });
+            if (opts.grid) for (let t = 0; t <= tEnd + 1e-9; t += opts.grid) pts.add(Math.min(t, tEnd));
+            const times = [...pts].sort((a, b) => a - b);
+            const conc = new Array(times.length).fill(0);
+            let A = 0;
+            for (let i = 1; i < times.length; i++) {
+                const a = times[i - 1], b = times[i], dt = b - a, mid = (a + b) / 2;
+                let R = 0;
+                for (const inf of model.infusions) if (inf.s <= mid && mid < inf.e) R += inf.rate;
+                let cl = model.clBase + model.extra;
+                if (model.hd) for (const h of model.hd) if (h.s <= mid && mid < h.e) { cl += model.clHD; break; }
+                const k = cl / model.V, ex = Math.exp(-k * dt);
+                A = A * ex + (R / k) * (1 - ex);
+                conc[i] = A / model.V;
+            }
+            const map = new Map();
+            times.forEach((t, i) => map.set(t, conc[i]));
+            return { times, conc, at: t => (map.has(t) ? map.get(t) : NaN) };
+        }
+
+        /* ---------- schedule builders ---------- */
+        function sessionsFromDates(c, tEndH) {
+            const out = [];
+            const day0 = new Date(c.t0.getFullYear(), c.t0.getMonth(), c.t0.getDate() - 1);
+            const nDays = Math.ceil(tEndH / 24) + 3;
+            for (let d = 0; d < nDays; d++) {
+                const day = new Date(day0.getFullYear(), day0.getMonth(), day0.getDate() + d);
+                if (!c.hdDays.includes(day.getDay())) continue;
+                const s = new Date(day.getFullYear(), day.getMonth(), day.getDate(), c.hdStartH, c.hdStartM);
+                const sh = (s - c.t0) / HR, eh = sh + c.hdDur;
+                if (eh <= 0) continue;
+                out.push({ s: Math.max(0, sh), e: eh });
+            }
+            return out;
+        }
+
+        function buildSchedule(c, tEndH) {
+            const infusions = [];
+            if (c.ldDose > 0) infusions.push({ s: 0, e: c.tinf, rate: c.ldDose / c.tinf });
+            const maintOff = (c.maintDT - c.t0) / HR;
+            let hd = [];
+            if (c.pop === 'hd') {
+                hd = sessionsFromDates(c, tEndH);
+                hd.forEach(h => { if (h.e >= maintOff) infusions.push({ s: h.e, e: h.e + c.tinf, rate: c.dose / c.tinf }); });
+            } else {
+                for (let s = maintOff; s <= tEndH; s += c.tau) infusions.push({ s, e: s + c.tinf, rate: c.dose / c.tinf });
+            }
+            return { infusions, hd };
+        }
+
+        function isInInfusion(t, infusions) { return infusions.some(i => t >= i.s && t < i.e); }
+        function hdOverlaps(a, b, hd) { return hd.some(h => h.s < b && h.e > a); }
+
+        /* ---------- HD steady-state week (abstract axis Sun 00:00 = 0) ---------- */
+        function ssHD(p, doseMg) {
+            // p: {V, clBase, extra, clHD, hdDays, startH, dur, tinf}
+            const weeks = 6, H = 168 * weeks;
+            const sess = [];
+            for (let w = 0; w < weeks; w++) for (const d of p.hdDays) {
+                const s = (w * 7 + d) * 24 + p.startH;
+                sess.push({ s, e: s + p.dur });
+            }
+            const infusions = sess.map(x => ({ s: x.e, e: x.e + p.tinf, rate: doseMg / p.tinf }));
+            const model = { V: p.V, clBase: p.clBase, extra: p.extra, clHD: p.clHD, infusions, hd: sess };
+            const w0 = H - 168;
+            const win = sess.filter(x => x.s >= w0 && x.s < H);
+            const sim = simulate(model, H, { grid: 0.25, sample: [w0, H, ...win.map(x => x.s), ...win.map(x => x.e)] });
+            let auc = 0, peak = 0;
+            for (let i = 1; i < sim.times.length; i++) {
+                const a = sim.times[i - 1], b = sim.times[i];
+                if (a >= w0 && b <= H) auc += (sim.conc[i - 1] + sim.conc[i]) / 2 * (b - a);
+                if (sim.times[i] >= w0 && sim.conc[i] > peak) peak = sim.conc[i];
+            }
+            const pre = win.map(x => sim.at(x.s));
+            const post = win.map(x => sim.at(x.e));
+            return { aucDaily: auc / 7, peak, pre, post, nSess: win.length, preMin: Math.min(...pre), preMax: Math.max(...pre) };
+        }
+
+        /* =====================================================================
+           UI wiring
+        ===================================================================== */
+        function onDrugChange() {
+            const drug = el('drugChoice').value;
+            const cfg = {
+                vanco:      { dose: 1000, tau: 12, tinf: 1.0 },
+                gentamicin: { dose: 240,  tau: 24, tinf: 0.5 },
+                amikacin:   { dose: 750,  tau: 24, tinf: 0.5 }
+            }[drug];
+            el('dose').value = cfg.dose; el('interval').value = cfg.tau; el('tinf').value = cfg.tinf;
+            el('loadingDoseVal').value = cfg.dose;
+            if (drug !== 'vanco') el('population').value = 'standard';
+            updateVisibility();
+        }
+
+        function onPopulationChange() {
+            const pop = el('population').value;
+            const d = { standard: null,
+                hd:   { dose: 750,  tau: 24,  tinf: 1.0 },
+                pd:   { dose: 1500, tau: 120, tinf: 6.0 },
+                crrt: { dose: 750,  tau: 12,  tinf: 1.5 } }[pop];
+            if (d) { el('dose').value = d.dose; el('interval').value = d.tau; el('tinf').value = d.tinf; el('loadingDoseVal').value = pop === 'hd' ? 1500 : d.dose; }
+            else onDrugChange();
+            updateVisibility();
+        }
+
+        function onFluxChange() { el('clHD').value = el('hdFlux').value === 'high' ? 5 : 1.5; }
+
+        function updateCrrtCl() {
+            const cl = numv('crrtEff') / 1000 * numv('crrtSc') * (1 - (numv('crrtDown') || 0) / 100);
+            el('crrtClOut').textContent = isFinite(cl) ? `${cl.toFixed(2)} L/hr (${(cl * 1000 / 60).toFixed(1)} mL/min)` : '—';
+        }
+
+        function updateVisibility() {
+            const drug = el('drugChoice').value, pop = el('population').value;
+            const sel = el('population');
+            [...sel.options].forEach(o => { if (o.value !== 'standard') o.disabled = drug !== 'vanco'; });
+            const note = el('popNote');
+            note.classList.toggle('hidden', drug === 'vanco');
+            note.textContent = drug === 'vanco' ? '' : 'โหมด HD/PD/CRRT รองรับเฉพาะ Vancomycin';
+            el('boxResidual').classList.toggle('hidden', pop === 'standard');
+            el('boxHD').classList.toggle('hidden', pop !== 'hd');
+            el('boxCRRT').classList.toggle('hidden', pop !== 'crrt');
+            el('boxPD').classList.toggle('hidden', pop !== 'pd');
+            el('scrWrap').classList.toggle('hidden', pop !== 'standard');
+            el('intervalWrap').classList.toggle('hidden', pop === 'hd');
+            el('maintHdNote').classList.toggle('hidden', pop !== 'hd');
+            el('doseLabel').textContent = pop === 'hd' ? 'Post-HD (mg)' : 'Maint. (mg)';
+            el('micGroup').style.display = drug === 'vanco' ? 'block' : 'none';
+            updateCrrtCl();
+            toggleTDMInputs();
+        }
+
+        function toggleTDMInputs() {
+            const mode = el('calculationMode').value;
+            el('boxLevel1').classList.toggle('hidden', mode !== 'level1');
+            el('boxLevel2').classList.toggle('hidden', mode !== 'level2');
+            el('boxBayes').classList.toggle('hidden', mode !== 'bayes');
+            el('vdManual').classList.toggle('hidden', el('vdSource').value !== 'manual');
+            if (mode === 'bayes' && el('bayRows').children.length === 0) addBayesRow();
+            refreshSavedVdInfo();
+        }
+
+        function toggleLoadingDoseInput() {
+            el('loadingDoseBox').classList.toggle('hidden', !el('useLoadingDose').checked);
+        }
+
+        function refreshSavedVdInfo() {
+            const info = el('savedVdInfo');
+            if (currentCase && currentCase.vdInd) {
+                const v = currentCase.vdInd;
+                info.textContent = `Vd เดิมของเคสนี้: ${v.value.toFixed(2)} L (จาก ${v.method}, ${v.date})`;
+            } else {
+                info.textContent = 'ยังไม่มี Vd เดิม — ทำ 2-Level หรือ Bayesian แล้วบันทึกเคสก่อน';
+            }
+        }
+
+        /* ---- Bayesian rows ---- */
+        function addBayesRow(row) {
+            const wrap = el('bayRows');
+            const div = document.createElement('div');
+            div.className = 'bay-row grid grid-cols-12 gap-1 items-center';
+            div.innerHTML = `
+                <input data-f="val" type="number" step="0.01" placeholder="mcg/mL" class="col-span-3 p-1.5 bg-white border border-fuchsia-300 rounded font-bold">
+                <input data-f="date" type="date" class="col-span-4 p-1 bg-white border border-fuchsia-300 rounded text-[10px]">
+                <input data-f="time" type="time" value="07:30" class="col-span-4 p-1 bg-white border border-fuchsia-300 rounded text-[10px]">
+                <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-rose-600"><i class="fa-solid fa-xmark"></i></button>`;
+            wrap.appendChild(div);
+            const q = f => div.querySelector(`[data-f="${f}"]`);
+            q('date').value = (row && row.date) || localDateStr();
+            if (row) { q('val').value = row.val; q('time').value = row.time || '07:30'; }
+        }
+        function readBayesRows() {
+            return [...document.querySelectorAll('#bayRows .bay-row')].map(r => ({
+                val: r.querySelector('[data-f="val"]').value,
+                date: r.querySelector('[data-f="date"]').value,
+                time: r.querySelector('[data-f="time"]').value
+            }));
+        }
+
+        /* =====================================================================
+           Input reading
+        ===================================================================== */
+        function readCtx() {
+            const c = {};
+            c.drug = el('drugChoice').value;
+            c.pop = c.drug === 'vanco' ? el('population').value : 'standard';
+            c.mode = el('calculationMode').value;
+            c.gender = el('gender').value;
+            c.age = numv('age'); c.height = numv('height'); c.weight = numv('weight');
+            c.scr = numv('scr');
+            c.dose = numv('dose'); c.tau = numv('interval'); c.tinf = numv('tinf');
+            c.mic = numv('mic') || 1.0;
+            c.resCrCl = numv('resCrCl') || 0;
+
+            if ([c.age, c.height, c.weight, c.dose, c.tinf].some(v => isNaN(v) || v <= 0)) {
+                showToast('กรุณากรอกข้อมูลผู้ป่วยและขนาดยาให้ครบ (ต้องมากกว่า 0)', true); return null;
+            }
+            if (c.pop !== 'hd' && (isNaN(c.tau) || c.tau <= 0)) { showToast('กรุณากรอก Interval', true); return null; }
+            if (c.pop !== 'hd' && c.tinf >= c.tau) { showToast('Infusion time ต้องน้อยกว่า Interval', true); return null; }
+
+            c.scrValid = !isNaN(c.scr) && c.scr > 0;
+            if (c.pop === 'standard' && c.mode === 'empirical' && !c.scrValid) {
+                showToast('โหมด Empirical ต้องกรอก SCr', true); return null;
+            }
+
+            const maintDate = el('maintDate').value;
+            if (!maintDate) { showToast('กรุณาระบุวันที่เริ่ม Maintenance', true); return null; }
+            c.maintDT = parseDT(maintDate, el('maintTime').value);
+            c.useLD = el('useLoadingDose').checked;
+            c.ldDose = 0; c.ldDT = c.maintDT;
+            if (c.useLD) {
+                c.ldDose = numv('loadingDoseVal');
+                const ldDate = el('ldDate').value;
+                if (isNaN(c.ldDose) || c.ldDose <= 0 || !ldDate) { showToast('กรุณากรอก LD dose และวัน-เวลาเริ่ม LD', true); return null; }
+                c.ldDT = parseDT(ldDate, el('ldTime').value);
+                if (c.ldDT > c.maintDT) { showToast('เวลาเริ่ม LD ต้องไม่หลังเวลาเริ่ม Maintenance', true); return null; }
+            }
+            c.t0 = c.ldDT;
+
+            // special populations
+            c.extra = 0;
+            if (c.pop === 'hd') {
+                c.hdDays = [0, 1, 2, 3, 4, 5, 6].filter(d => el('hdDay' + d).checked);
+                if (!c.hdDays.length) { showToast('เลือกวันที่ฟอกเลือดอย่างน้อย 1 วัน', true); return null; }
+                const [hh, mm] = (el('hdStart').value || '08:00').split(':').map(Number);
+                c.hdStartH = hh + mm / 60; c.hdStartM = mm; c.hdStartHH = hh;
+                c.hdDur = numv('hdDur'); c.clHD = numv('clHD');
+                c.hdLo = numv('hdTargetLo'); c.hdHi = numv('hdTargetHi');
+                if (isNaN(c.hdDur) || c.hdDur <= 0 || isNaN(c.clHD) || c.clHD < 0) { showToast('ตรวจสอบเวลา/CL ของ HD', true); return null; }
+                // sessions helper ใช้ hdStartH เป็นชั่วโมง/นาทีแยก
+                c.hdStartM = mm; c.hdStartH_h = hh;
+            } else if (c.pop === 'crrt') {
+                const eff = numv('crrtEff'), sc = numv('crrtSc'), dn = numv('crrtDown') || 0;
+                if (isNaN(eff) || isNaN(sc) || eff < 0 || sc < 0) { showToast('ตรวจสอบค่า CRRT', true); return null; }
+                c.extra = eff / 1000 * sc * (1 - dn / 100);
+            } else if (c.pop === 'pd') {
+                c.extra = numv('pdCl') || 0;
+            }
+            return c;
+        }
+
+        /* =====================================================================
+           Main calculation
+        ===================================================================== */
+        function calculateTDM() {
+            try {
+                const c = readCtx();
+                if (!c) return null;
+                // sessionsFromDates ต้องการ hdStartH (ชม.) และ hdStartM (นาที) แยก → ปรับค่า
+                if (c.pop === 'hd') { c.hdStartM = Math.round((c.hdStartH - Math.floor(c.hdStartH)) * 60); c.hdStartH = Math.floor(c.hdStartH); }
+
+                const drugName = c.drug === 'vanco' ? "Vancomycin" : (c.drug === 'gentamicin' ? "Gentamicin" : "Amikacin");
+
+                // ----- weights & CrCl -----
+                const heightInches = c.height / 2.54;
+                const ibw = (c.gender === 'male' ? 50 : 45.5) + 2.3 * Math.max(0, heightInches - 60);
+                const abw = ibw + 0.4 * (c.weight - ibw);
+                const pctIBW = (c.weight / ibw) * 100;
+                const crclWeight = c.weight < ibw ? c.weight : (pctIBW >= 120 ? abw : ibw);
+                const dosingWt = pctIBW >= 120 ? abw : c.weight;
+                let crcl = NaN;
+                if (c.pop === 'standard') {
+                    if (c.scrValid) {
+                        crcl = ((140 - c.age) * crclWeight) / (72 * c.scr);
+                        if (c.gender === 'female') crcl *= 0.85;
+                    }
+                } else crcl = c.resCrCl;
+
+                // ----- population priors -----
+                const VPop = c.drug === 'vanco' ? 0.7 * c.weight : 0.25 * dosingWt;
+                const kBasePop = isNaN(crcl) ? NaN
+                    : (c.drug === 'vanco' ? (0.00083 * crcl + 0.0044) : (0.00293 * crcl + 0.014));
+                const clBasePop = kBasePop * VPop;
+
+                // ----- schedule -----
+                const obsMax = []; // เวลา (ชม.) ของระดับยาที่ใช้
+                const hz = h => (h - c.t0) / HR;
+                const horizonDefault = 24 * 21;
+
+                // levels needed → decide horizon
+                let levels = []; // {t, c, label}
+                if (c.mode === 'level1') {
+                    const meas = numv('measTrough1'), d1 = el('trough1Date').value;
+                    if (isNaN(meas) || meas <= 0 || !d1) { showToast('กรุณากรอกค่าระดับยาและวัน-เวลาเจาะให้ครบถ้วน', true); return null; }
+                    const dt = parseDT(d1, el('trough1Time').value);
+                    levels.push({ t: hz(dt), c: meas, dt, label: 'Level' });
+                } else if (c.mode === 'level2') {
+                    const peak = numv('measPeak2'), trough = numv('measTrough2');
+                    const pd = el('peak2Date').value, td = el('trough2Date').value;
+                    if (isNaN(peak) || isNaN(trough) || trough <= 0 || peak <= trough || !pd || !td) {
+                        showToast('กรุณากรอก Peak/Trough (Peak ต้องมากกว่า Trough) และวัน-เวลาเจาะ', true); return null;
+                    }
+                    const pdt = parseDT(pd, el('peak2Time').value), tdt = parseDT(td, el('trough2Time').value);
+                    levels.push({ t: hz(pdt), c: peak, dt: pdt, label: 'Peak' }, { t: hz(tdt), c: trough, dt: tdt, label: 'Trough' });
+                } else if (c.mode === 'bayes') {
+                    const rows = readBayesRows().filter(r => r.val !== '' && r.date);
+                    if (!rows.length) { showToast('กรุณากรอกระดับยาอย่างน้อย 1 จุด', true); return null; }
+                    for (const r of rows) {
+                        const v = parseFloat(r.val);
+                        if (isNaN(v) || v <= 0) { showToast('ค่าระดับยาต้องมากกว่า 0', true); return null; }
+                        const dt = parseDT(r.date, r.time);
+                        levels.push({ t: hz(dt), c: v, dt, label: 'Level' });
+                    }
+                    levels.sort((a, b) => a.t - b.t);
+                }
+                if (levels.some(l => l.t <= 0)) { showToast('เวลาเจาะต้องอยู่หลังเวลาเริ่มยา', true); return null; }
+                const maxObs = levels.length ? Math.max(...levels.map(l => l.t)) : 0;
+                const buildH = Math.max(horizonDefault, maxObs + 24);
+                const sched = buildSchedule(c, buildH);
+                const clHD = c.pop === 'hd' ? c.clHD : 0;
+                const mk = (V, clBase) => ({ V, clBase, extra: c.extra, clHD, infusions: sched.infusions, hd: sched.hd });
+                const predAt = (V, clBase, times) => {
+                    const tEnd = Math.max(...times);
+                    const sim = simulate(mk(V, clBase), tEnd, { sample: times });
+                    return times.map(t => sim.at(t));
+                };
+
+                // ----- individualise -----
+                let V = VPop, clBase = clBasePop;
+                let methodDesc = "Empirical (Population PK)";
+                let vdFitted = false, vdSourceTxt = 'population';
+                let fitExtra = '';
+                let ke2 = NaN; // ke จาก 2-level (ใช้กับ trapezoid)
+
+                if (c.mode !== 'empirical' && c.pop === 'hd' && isNaN(clBasePop)) { /* resCrCl default 0 ⇒ ok */ }
+                if ((c.mode === 'empirical') && isNaN(clBasePop)) { showToast('ไม่สามารถคำนวณค่าไตได้', true); return null; }
+
+                if (c.mode === 'level1') {
+                    const src = el('vdSource').value;
+                    if (src === 'saved') {
+                        if (!currentCase || !currentCase.vdInd) { showToast('เคสนี้ยังไม่มี Vd เดิมที่บันทึกไว้', true); return null; }
+                        V = currentCase.vdInd.value; vdSourceTxt = 'saved';
+                    } else if (src === 'manual') {
+                        V = numv('vdManual');
+                        if (isNaN(V) || V <= 0) { showToast('กรุณาระบุ Vd (L)', true); return null; }
+                        vdSourceTxt = 'manual';
+                    }
+                    const L = levels[0];
+                    const f = cl => predAt(V, cl, [L.t])[0] - L.c;
+                    const lo = 0.02, hi = 80;
+                    if (f(lo) < 0 || f(hi) > 0) { showToast('ค่าระดับยานี้อธิบายด้วยโมเดลไม่ได้ (ตรวจสอบค่า/เวลา/ตารางยา)', true); return null; }
+                    clBase = bisect(f, lo, hi);
+                    methodDesc = `1-Level fit (CL=${clBase.toFixed(2)} L/h, Vd ${vdSourceTxt === 'saved' ? 'เดิมของผู้ป่วย' : vdSourceTxt === 'manual' ? 'ระบุเอง' : 'population'} ${V.toFixed(1)} L)`;
+                } else if (c.mode === 'level2') {
+                    const [P, T] = levels;
+                    const dtH = T.t - P.t;
+                    if (dtH <= 0) { showToast('เวลาเจาะ Trough ต้องอยู่หลังเวลาเจาะ Peak เสมอ', true); return null; }
+                    if (isInInfusion(P.t, sched.infusions)) { showToast('Peak ถูกเจาะระหว่างที่ยากำลังให้อยู่ — ควรเจาะหลังหยุดให้ยา (distribution phase)', true); return null; }
+                    if (sched.infusions.some(i => i.s > P.t && i.s < T.t)) { showToast('มีการให้ยาโดสใหม่ระหว่าง Peak กับ Trough — ต้องเป็นรอบยาเดียวกัน', true); return null; }
+                    if (hdOverlaps(P.t, T.t, sched.hd)) { showToast('มีการฟอกเลือดคั่นระหว่าง Peak กับ Trough — ใช้ Bayesian แทน', true); return null; }
+                    ke2 = Math.log(P.c / T.c) / dtH;
+                    const g = v => predAt(v, ke2 * v - c.extra, [P.t])[0] - P.c;
+                    const vLo = c.extra / ke2 + 0.05, vHi = 600;
+                    if (g(vLo) < 0 || g(vHi) > 0) { showToast('ค่า Peak/Trough นี้อธิบายด้วยโมเดลไม่ได้', true); return null; }
+                    V = bisect(g, vLo, vHi);
+                    clBase = ke2 * V - c.extra; vdFitted = true; vdSourceTxt = 'fitted';
+                    methodDesc = `2-Level fit (ke=${ke2.toFixed(4)}, Vd=${V.toFixed(2)} L)`;
+                } else if (c.mode === 'bayes') {
+                    const wCL = Math.max(0.01, (numv('priorCL') || 30) / 100);
+                    const wV = Math.max(0.01, (numv('priorV') || 25) / 100);
+                    const eP = Math.max(0, (numv('errProp') || 0) / 100);
+                    const eA = Math.max(0.01, numv('errAdd') || 1);
+                    const times = levels.map(l => l.t);
+                    const lnCL0 = Math.log(clBasePop), lnV0 = Math.log(VPop);
+                    const obj = x => {
+                        const clB = Math.exp(x[0]), Vv = Math.exp(x[1]);
+                        if (clB > 200 || Vv > 1000 || Vv < 1) return 1e12;
+                        const pred = predAt(Vv, clB, times);
+                        let s = 0;
+                        levels.forEach((l, i) => {
+                            const p = Math.max(pred[i], 1e-6);
+                            const sd2 = (eP * p) ** 2 + eA ** 2;
+                            s += (l.c - p) ** 2 / sd2 + Math.log(sd2);
+                        });
+                        s += ((x[0] - lnCL0) / wCL) ** 2 + ((x[1] - lnV0) / wV) ** 2;
+                        return s;
+                    };
+                    let best = nelderMead(obj, [lnCL0, lnV0], 0.3);
+                    best = nelderMead(obj, best.x, 0.05);
+                    clBase = Math.exp(best.x[0]); V = Math.exp(best.x[1]);
+                    vdFitted = true; vdSourceTxt = 'bayes';
+                    methodDesc = `Bayesian MAP (${levels.length} level, Vd=${V.toFixed(2)} L, CL=${(clBase + c.extra).toFixed(2)} L/h)`;
+                    fitExtra = `Prior (population): CL(base) ${clBasePop.toFixed(2)} L/h, Vd ${VPop.toFixed(1)} L → Posterior: CL(base) ${clBase.toFixed(2)} L/h (${(clBase / clBasePop * 100).toFixed(0)}% ของ prior), Vd ${V.toFixed(1)} L (${(V / VPop * 100).toFixed(0)}% ของ prior) · ω_CL ${(wCL * 100).toFixed(0)}%, ω_V ${(wV * 100).toFixed(0)}%, error ${(eP * 100).toFixed(0)}% + ${eA} mcg/mL`;
+                }
+
+                // ----- derived PK -----
+                const clTot = clBase + c.extra;               // CL นอกช่วงฟอก
+                const ke = clTot / V;
+                const thalf = Math.LN2 / ke;
+                const isHD = c.pop === 'hd';
+                let avgCL = clTot, hdPerWeek = 0;
+                if (isHD) {
+                    hdPerWeek = c.hdDays.length * c.hdDur;
+                    avgCL = clTot + c.clHD * hdPerWeek / 168;
+                }
+                const thalfEff = Math.LN2 * V / avgCL;
+                const ssHours = 5 * thalfEff;
+                const ssTime = new Date(c.t0.getTime() + ssHours * HR);
+
+                // ----- current regimen steady-state -----
+                const currDaily = isHD ? c.dose * c.hdDays.length / 7 : c.dose * (24 / c.tau);
+                let currCmax = NaN, currCmin = NaN, currAuc24, hdSS = null;
+                if (isHD) {
+                    hdSS = ssHD({ V, clBase, extra: c.extra, clHD: c.clHD, hdDays: c.hdDays, startH: c.hdStartH + c.hdStartM / 60, dur: c.hdDur, tinf: c.tinf }, c.dose);
+                    currCmax = hdSS.peak; currCmin = hdSS.preMin; currAuc24 = hdSS.aucDaily;
+                } else {
+                    const R = c.dose / c.tinf;
+                    currCmax = (R / (ke * V)) * ((1 - Math.exp(-ke * c.tinf)) / (1 - Math.exp(-ke * c.tau)));
+                    currCmin = currCmax * Math.exp(-ke * (c.tau - c.tinf));
+                    currAuc24 = currDaily / clTot;
+                }
+                const currAucMic = currAuc24 / c.mic;
+
+                // ----- summary UI -----
+                el('out-method').textContent = methodDesc;
+                el('out-weights').textContent = `${ibw.toFixed(2)} / ${abw.toFixed(2)} kg`;
+                el('out-crcl-label').textContent = c.pop === 'standard' ? 'CrCl' : 'CrCl เหลือ (residual)';
+                el('out-crcl').textContent = isNaN(crcl) ? '—' : `${crcl.toFixed(2)} mL/min`;
+                el('out-vd-cl').textContent = `${V.toFixed(2)} L | ${clTot.toFixed(2)} L/hr`;
+                el('out-ke-thalf').textContent = `${ke.toFixed(4)} | ${thalf.toFixed(2)}h`;
+                el('out-current-regimen').textContent = isHD
+                    ? `${c.dose} mg หลัง HD (${c.hdDays.map(d => ['อา','จ','อ','พ','พฤ','ศ','ส'][d]).join('/')}) ≈ ${currDaily.toFixed(0)} mg/day เฉลี่ย`
+                    : `${c.dose} mg q ${c.tau}h (${currDaily.toFixed(0)} mg/day)`;
+                el('out-cmaxcmin-label').textContent = isHD ? 'SS Peak / Pre-HD ต่ำสุด' : 'SS Cmax / Cmin';
+                el('out-auc-label').textContent = isHD ? 'AUC₂₄ เฉลี่ย/วัน (สัปดาห์ SS)' : 'Current AUC₂₄ / AUC₂₄:MIC';
+                el('out-curr-cmax-cmin').textContent = `${currCmax.toFixed(2)} / ${currCmin.toFixed(2)} mcg/mL`;
+                el('out-curr-auc').textContent = c.drug === 'vanco'
+                    ? `${currAuc24.toFixed(1)} mcg·h/mL (AUC/MIC: ${currAucMic.toFixed(2)})`
+                    : `${currAuc24.toFixed(1)} mcg·h/mL`;
+
+                // target dose line
+                const tl = el('targetDoseLine');
+                let targetText = '';
+                if (c.drug === 'vanco' && !isHD) {
+                    const lo = AUC_LO * c.mic * clTot, hi = AUC_HI * c.mic * clTot;
+                    targetText = `ขนาดยารวม/วัน ที่ให้ AUC₂₄/MIC ${AUC_LO}–${AUC_HI} (MIC ${c.mic}): ${lo.toFixed(0)}–${hi.toFixed(0)} mg/day ` +
+                        `(≈ ${(lo / 24 * c.tau).toFixed(0)}–${(hi / 24 * c.tau).toFixed(0)} mg q${c.tau}h) | ปัจจุบัน ${currDaily.toFixed(0)} mg/day`;
+                }
+                tl.classList.toggle('hidden', !targetText);
+                tl.textContent = targetText;
+
+                // ----- fit table -----
+                const fitCard = el('fitCard');
+                let fitRows = [];
+                if (levels.length) {
+                    const pred = predAt(V, clBase, levels.map(l => l.t));
+                    fitRows = levels.map((l, i) => ({ dt: l.dt, obs: l.c, pred: pred[i], label: l.label }));
+                    el('fitBody').innerHTML = fitRows.map(r => {
+                        const err = (r.pred - r.obs) / r.obs * 100;
+                        return `<tr><td class="p-2">${fmtDT(r.dt)} <span class="text-slate-400">${r.label}</span></td><td class="p-2 font-semibold">${f2(r.obs)}</td><td class="p-2">${f2(r.pred)}</td><td class="p-2 ${Math.abs(err) > 15 ? 'text-rose-600' : 'text-emerald-700'}">${err >= 0 ? '+' : ''}${err.toFixed(1)}%</td></tr>`;
+                    }).join('');
+                    el('fitTitle').textContent = `(${methodDesc.split(' (')[0]})`;
+                    el('priorPost').textContent = fitExtra;
+                    fitCard.classList.remove('hidden');
+                } else fitCard.classList.add('hidden');
+
+                // ----- trapezoid AUC (non-HD) -----
+                const trapCard = el('trapCard');
+                let trap = null;
+                if (!isHD) {
+                    let cmaxEnd, cminNext, tinfEnd = c.tinf, tauA = c.tau, src;
+                    if (c.mode === 'level2') {
+                        const [P, T] = levels;
+                        // หา dose ที่ peak อยู่ในรอบของมัน
+                        const inf = sched.infusions.filter(i => i.s <= P.t).slice(-1)[0];
+                        const nextS = (sched.infusions.find(i => i.s > inf.s) || { s: inf.s + c.tau }).s;
+                        cmaxEnd = P.c * Math.exp(ke2 * (P.t - inf.e));
+                        cminNext = T.c * Math.exp(ke2 * (nextS - T.t));
+                        tinfEnd = inf.e - inf.s; tauA = nextS - inf.s;
+                        src = 'ใช้ระดับยาที่วัด extrapolate ด้วย ke จาก 2 จุด: Cmax→ปลาย infusion, Trough→ก่อนโดสถัดไป';
+                    } else {
+                        cmaxEnd = currCmax; cminNext = currCmin;
+                        src = 'ใช้ Cmax/Cmin ที่ steady-state จากโมเดล (extrapolate ตาม ke ที่ fit/ประมาณ)';
+                    }
+                    const aucInf = (cminNext + cmaxEnd) / 2 * tinfEnd;                          // linear
+                    const dtE = tauA - tinfEnd;
+                    const aucElim = Math.abs(cmaxEnd - cminNext) < 1e-9 ? cmaxEnd * dtE
+                        : (cmaxEnd - cminNext) / Math.log(cmaxEnd / cminNext) * dtE;           // log
+                    const aucTau = aucInf + aucElim;
+                    const auc24 = aucTau * 24 / tauA;
+                    trap = { cmaxEnd, cminNext, aucInf, aucElim, aucTau, auc24, tauA };
+                    el('trapSrc').textContent = '';
+                    el('trapBody').innerHTML = `
+                        <div class="text-slate-600">${src}</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+                            <div class="p-2 bg-slate-50 rounded border"><span class="text-slate-500 block">Cmax (ปลาย infusion)</span><b>${f2(cmaxEnd)}</b> mcg/mL</div>
+                            <div class="p-2 bg-slate-50 rounded border"><span class="text-slate-500 block">Cmin (ก่อนโดสถัดไป)</span><b>${f2(cminNext)}</b> mcg/mL</div>
+                            <div class="p-2 bg-slate-50 rounded border"><span class="text-slate-500 block">AUC infusion (linear)</span><b>${f2(aucInf)}</b></div>
+                            <div class="p-2 bg-slate-50 rounded border"><span class="text-slate-500 block">AUC elimination (log)</span><b>${f2(aucElim)}</b></div>
+                        </div>
+                        <div class="mt-2 p-2.5 bg-amber-50 border border-amber-200 rounded">
+                            AUCτ = <b>${f2(aucTau)}</b> mcg·h/mL → <b>AUC₂₄ = ${f1(auc24)}</b> mcg·h/mL${c.drug === 'vanco' ? ` (AUC₂₄/MIC = <b>${f1(auc24 / c.mic)}</b>)` : ''}
+                            <span class="text-slate-600"> | เทียบวิธี Dose/CL: ${f1(currAuc24)} (${((auc24 - currAuc24) / currAuc24 * 100).toFixed(1)}%)</span>
+                        </div>`;
+                    trapCard.classList.remove('hidden');
+                } else trapCard.classList.add('hidden');
+
+                // ----- HD card -----
+                const hdCard = el('hdCard');
+                let hdRec = null;
+                if (isHD) {
+                    const base = { V, clBase, extra: c.extra, clHD: c.clHD, hdDays: c.hdDays, startH: c.hdStartH + c.hdStartM / 60, dur: c.hdDur, tinf: c.tinf };
+                    const u = ssHD(base, 1);
+                    const dLo = c.hdLo / u.preMin, dHi = c.hdHi / u.preMax;
+                    const dA4 = AUC_LO * c.mic / u.aucDaily, dA6 = AUC_HI * c.mic / u.aucDaily;
+                    const dn = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+                    const preList = hdSS.pre.map((p, i) => ({ p })); // ชื่อวัน
+                    const winDays = [];
+                    for (let w = 0; w < 1; w++) for (const d of c.hdDays) winDays.push(dn[d]);
+                    el('hdBody').innerHTML = `
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div class="p-2 bg-violet-50 rounded border border-violet-200"><span class="text-slate-500 block">t½ ช่วงไม่ฟอก</span><b>${thalf.toFixed(1)} ชม.</b></div>
+                            <div class="p-2 bg-violet-50 rounded border border-violet-200"><span class="text-slate-500 block">t½ เฉลี่ยรวมการฟอก</span><b>${thalfEff.toFixed(1)} ชม.</b></div>
+                            <div class="p-2 bg-violet-50 rounded border border-violet-200"><span class="text-slate-500 block">CL ขณะฟอก (รวม)</span><b>${(clTot + c.clHD).toFixed(2)} L/h</b></div>
+                            <div class="p-2 bg-violet-50 rounded border border-violet-200"><span class="text-slate-500 block">คาด SS ประมาณ</span><b>${fmtDT(ssTime)}</b></div>
+                        </div>
+                        <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-100"><tr><th class="p-2">วัน HD</th><th class="p-2">Pre-HD คาดการณ์ (SS)</th><th class="p-2">Post-HD (ก่อนให้ยา)</th></tr></thead><tbody class="divide-y">
+                        ${hdSS.pre.map((p, i) => `<tr><td class="p-2 font-semibold">${winDays[i] || ''}</td><td class="p-2 ${p >= c.hdLo && p <= c.hdHi ? 'text-emerald-700' : (p < c.hdLo ? 'text-amber-700' : 'text-rose-700')} font-semibold">${f2(p)} mcg/mL</td><td class="p-2">${f2(hdSS.post[i])} mcg/mL</td></tr>`).join('')}
+                        </tbody></table></div>
+                        <div class="p-2.5 bg-amber-50 border border-amber-200 rounded text-amber-900 font-semibold space-y-1">
+                            <div>ขนาด post-HD ที่ให้ pre-HD <b>ต่ำสุด</b> ≥ ${c.hdLo}: <b>${dLo.toFixed(0)} mg</b> · ให้ pre-HD <b>สูงสุด</b> ≤ ${c.hdHi}: <b>${dHi.toFixed(0)} mg</b>${dLo > dHi ? ' <span class="text-rose-700">(เป้าทั้งช่วงทำพร้อมกันไม่ได้ด้วยตารางฟอกนี้ — พิจารณา pre-HD วันที่ฟอกห่างสุด)</span>' : ''}</div>
+                            <div>ขนาด post-HD ที่ให้ AUC₂₄/MIC ${AUC_LO}–${AUC_HI} (MIC ${c.mic}): <b>${dA4.toFixed(0)}–${dA6.toFixed(0)} mg</b> ต่อ session</div>
+                        </div>
+                        <p class="text-[11px] text-slate-500">เป้า pre-HD 15–20 mcg/mL เป็นแนวทางเดิมที่ใช้ในหลายโรงพยาบาล ส่วน AUC 400–600 ในผู้ป่วย HD ยังมีหลักฐานจำกัด; ค่าทั้งหมดขึ้นกับ CL_HD และ Vd ที่ตั้ง/คาลิเบรต; โมเดลไม่คำนวณ rebound หลังฟอก</p>`;
+                    hdRec = { preMin: hdSS.preMin, preMax: hdSS.preMax, dLo, dHi, dA4, dA6 };
+                    hdCard.classList.remove('hidden');
+                } else hdCard.classList.add('hidden');
+
+                // ----- blood draw / steady-state alert -----
+                const bloodAlert = el('bloodDrawAlert');
+                const lastLevel = levels.length ? levels[levels.length - 1] : null;
+                if (lastLevel) {
+                    const dh = lastLevel.t;
+                    const atSS = dh >= ssHours;
+                    const pred = fitRows[fitRows.length - 1].pred;
+                    bloodAlert.className = `p-4 rounded-xl text-xs space-y-1 border ${atSS ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-amber-50 border-amber-300 text-amber-950'}`;
+                    bloodAlert.innerHTML = `
+                        <div class="font-bold flex items-center gap-1.5 ${atSS ? 'text-emerald-800' : 'text-amber-800'} text-sm">
+                            <i class="fa-solid ${atSS ? 'fa-circle-check' : 'fa-triangle-exclamation'}"></i> ระดับยาล่าสุด (${fmtDT(lastLevel.dt)}): ${atSS ? 'เข้าสู่ Steady-State แล้ว' : 'ยังไม่เข้าสู่ Steady-State'} (${dh.toFixed(1)} ชม. หลังเริ่มยา | เกณฑ์ 5×t½ = ${ssHours.toFixed(1)} ชม.)
+                        </div>
+                        <div>ระดับยาตามโมเดล ณ เวลานั้น = <b>${pred.toFixed(2)} mcg/mL</b>${atSS ? '' : ' — PK ถูก fit จากตารางยาจริงแบบหลายโดส ส่วน Cmax/Cmin/AUC₂₄ ด้านบนเป็นค่าที่ <u>คาดการณ์ที่ Steady-State</u>'}</div>`;
+                } else {
+                    bloodAlert.className = "p-4 rounded-xl text-xs space-y-1 border bg-sky-50 border-sky-300 text-sky-950";
+                    bloodAlert.innerHTML = `
+                        <div class="font-bold flex items-center gap-1.5 text-sky-800 text-sm"><i class="fa-solid fa-clock"></i> คาดว่าเข้าสู่ Steady-State ประมาณ ${fmtDT(ssTime)} (${ssHours.toFixed(1)} ชม. = 5×t½ หลังเริ่มยา)</div>
+                        <div>${isHD ? 'แนะนำเจาะ pre-HD ก่อนฟอกครั้งถัดไปหลัง LD/โดสแรก แล้วใช้ Bayesian/1-Level ปรับ' : 'แนะนำเจาะ Trough ก่อนให้ยาโดสถัดไป หลังจากถึงเวลาดังกล่าว'}</div>`;
+                }
+
+                // ----- regimen comparison table -----
+                const r10 = x => Math.round(x / 10) * 10;
+                const head = el('regimenTableHead'), tbody = el('regimenTableBody');
+                let rows = '';
+                const badgeAuc = ratio => ratio < AUC_LO
+                    ? `<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">ต่ำ</span>`
+                    : ratio > AUC_HI ? `<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded font-bold">สูง</span>`
+                        : `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">ในเป้า</span>`;
+                if (isHD) {
+                    head.innerHTML = `<tr class="bg-slate-100 text-slate-700 uppercase font-semibold border-b"><th class="p-2.5">Post-HD dose</th><th class="p-2.5">เฉลี่ย/วัน</th><th class="p-2.5">Peak</th><th class="p-2.5">Pre-HD (min–max)</th><th class="p-2.5">AUC₂₄ (/MIC)</th><th class="p-2.5 text-center">Status</th></tr>`;
+                    const opts = [{ d: c.dose, isCurr: true }, ...[500, 750, 1000, 1250, 1500].filter(d => d !== c.dose).map(d => ({ d }))];
+                    opts.forEach(o => {
+                        const r = o.isCurr ? hdSS : ssHD({ V, clBase, extra: c.extra, clHD: c.clHD, hdDays: c.hdDays, startH: c.hdStartH + c.hdStartM / 60, dur: c.hdDur, tinf: c.tinf }, o.d);
+                        const ratio = r.aucDaily / c.mic;
+                        const inPre = r.preMin >= c.hdLo && r.preMax <= c.hdHi;
+                        rows += `<tr class="${o.isCurr ? 'bg-blue-50/60 font-semibold' : 'hover:bg-slate-50'}">
+                            <td class="p-2.5 font-bold">${o.d} mg</td>
+                            <td class="p-2.5">${(o.d * c.hdDays.length / 7).toFixed(0)} mg/day</td>
+                            <td class="p-2.5 text-blue-700">${f2(r.peak)}</td>
+                            <td class="p-2.5">${f2(r.preMin)} – ${f2(r.preMax)}</td>
+                            <td class="p-2.5 text-amber-800 font-semibold">${r.aucDaily.toFixed(1)} (${ratio.toFixed(2)})</td>
+                            <td class="p-2.5 text-center space-x-1">${o.isCurr ? '<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-bold">Current</span>' : ''}${badgeAuc(ratio)}${inPre ? '<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">pre-HD ✓</span>' : ''}</td></tr>`;
+                    });
+                } else {
+                    head.innerHTML = `<tr class="bg-slate-100 text-slate-700 uppercase font-semibold border-b"><th class="p-2.5">Regimen</th><th class="p-2.5">Daily Dose</th><th class="p-2.5">Pred. Cmax</th><th class="p-2.5">Pred. Cmin</th><th class="p-2.5">AUC₂₄ / MIC</th><th class="p-2.5 text-center">Status</th></tr>`;
+                    const curr = { d: c.dose, t: c.tau, isCurr: true };
+                    let regs;
+                    if (c.pop === 'pd') regs = [curr, { d: r10(15 * c.weight), t: 120, note: '15 mg/kg' }, { d: r10(30 * c.weight), t: 120, note: '30 mg/kg' }];
+                    else if (c.drug === 'vanco' && c.pop === 'crrt') regs = [curr, { d: 500, t: 12 }, { d: 750, t: 12 }, { d: 1000, t: 12 }, { d: 1000, t: 24 }];
+                    else if (c.drug === 'vanco') regs = [curr, { d: 1000, t: 12 }, { d: 1500, t: 12 }, { d: 1000, t: 24 }, { d: 1500, t: 24 }];
+                    else if (c.drug === 'gentamicin') regs = [curr, { d: 80, t: 8 }, { d: r10(5 * dosingWt), t: 24, note: '5 mg/kg' }, { d: r10(7 * dosingWt), t: 24, note: '7 mg/kg' }];
+                    else regs = [curr, { d: r10(15 * dosingWt), t: 24, note: '15 mg/kg' }, { d: r10(20 * dosingWt), t: 24, note: '20 mg/kg' }];
+                    regs.forEach(reg => {
+                        const rTinf = reg.isCurr ? c.tinf : (c.pop === 'pd' ? c.tinf : (c.drug === 'vanco' ? Math.max(1, reg.d / 1000) : 0.5));
+                        if (rTinf >= reg.t) return;
+                        const rR = reg.d / rTinf;
+                        const rCmax = (rR / (ke * V)) * ((1 - Math.exp(-ke * rTinf)) / (1 - Math.exp(-ke * reg.t)));
+                        const rCmin = rCmax * Math.exp(-ke * (reg.t - rTinf));
+                        const daily = reg.d * (24 / reg.t);
+                        const auc24 = daily / clTot, ratio = auc24 / c.mic;
+                        let badge = reg.isCurr ? `<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded font-bold">Current</span>` : `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-bold">Option</span>`;
+                        if (c.drug === 'vanco') badge += ' ' + badgeAuc(ratio);
+                        rows += `<tr class="${reg.isCurr ? 'bg-blue-50/60 font-semibold' : 'hover:bg-slate-50'}">
+                            <td class="p-2.5 font-bold">${reg.d} mg q ${reg.t}h${reg.note ? ` <span class="font-normal text-slate-500">(${reg.note})</span>` : ''}</td>
+                            <td class="p-2.5">${daily.toFixed(0)} mg/day</td>
+                            <td class="p-2.5 text-blue-700">${f2(rCmax)} mcg/mL</td>
+                            <td class="p-2.5 text-slate-700">${f2(rCmin)} mcg/mL</td>
+                            <td class="p-2.5 text-amber-800 font-semibold">${c.drug === 'vanco' ? `${auc24.toFixed(1)} (${ratio.toFixed(2)})` : auc24.toFixed(1)}</td>
+                            <td class="p-2.5 text-center space-x-1">${badge}</td></tr>`;
+                    });
+                }
+                tbody.innerHTML = rows;
+
+                // ----- progress note -----
+                const popTxt = { standard: '', hd: ' | Pop: Intermittent HD', pd: ' | Pop: PD', crrt: ` | Pop: CRRT (${el('crrtMode').value.toUpperCase()}, eff ${el('crrtEff').value} mL/h, S ${el('crrtSc').value})` }[c.pop];
+                let soap = `[PHARMACIST TDM PROGRESS NOTE - ${drugName.toUpperCase()}]\n`;
+                const bed = el('caseBed').value.trim(), an = el('caseAN').value.trim();
+                if (bed || an) soap += `BED: ${bed || '-'} | AN: ${an || '-'}\n`;
+                soap += `MODE: ${methodDesc}${popTxt}\n`;
+                soap += `PT: ${c.gender === 'male' ? 'M' : 'F'} ${c.age}y | Ht ${c.height} cm | Wt ${c.weight} kg (IBW ${ibw.toFixed(1)}, ABW ${abw.toFixed(1)}) | ${c.pop === 'standard' ? `SCr ${c.scrValid ? c.scr : '-'} | CrCl ${isNaN(crcl) ? '-' : crcl.toFixed(1)} mL/min` : `Residual CrCl ${c.resCrCl} mL/min`}\n`;
+                if (isHD) {
+                    soap += `REGIMEN: ${c.useLD ? `LD ${c.ldDose} mg @ ${fmtDT(c.ldDT)} -> ` : ''}${c.dose} mg post-HD (infuse ${c.tinf}h) | HD ${c.hdDays.map(d => ['Su','Mo','Tu','We','Th','Fr','Sa'][d]).join('/')} ${pad2(c.hdStartH)}:${pad2(c.hdStartM)} x ${c.hdDur}h, CL_HD ${c.clHD} L/h\n`;
+                } else {
+                    soap += `REGIMEN: ${c.useLD ? `LD ${c.ldDose} mg @ ${fmtDT(c.ldDT)} -> ` : ''}Maint ${c.dose} mg q ${c.tau}h (infuse ${c.tinf}h) from ${fmtDT(c.maintDT)} (${currDaily.toFixed(0)} mg/day)\n`;
+                }
+                soap += `PK: Vd = ${V.toFixed(2)} L | CL = ${clTot.toFixed(2)} L/h | ke = ${ke.toFixed(4)} hr-1 | t1/2 = ${thalf.toFixed(2)} h${isHD ? ` (eff ${thalfEff.toFixed(1)} h incl. HD)` : ''}\n`;
+                if (isHD) {
+                    soap += `SS (weekly): Peak ${currCmax.toFixed(2)} | Pre-HD ${hdSS.preMin.toFixed(2)}-${hdSS.preMax.toFixed(2)} mcg/mL | mean AUC24 = ${currAuc24.toFixed(1)}` + (c.drug === 'vanco' ? ` (AUC24/MIC ${currAucMic.toFixed(2)}, MIC ${c.mic})` : '') + `\n`;
+                    soap += `Post-HD dose for pre-HD ${c.hdLo}-${c.hdHi}: ${hdRec.dLo.toFixed(0)} (min>=lo) / ${hdRec.dHi.toFixed(0)} (max<=hi) mg; for AUC ${AUC_LO}-${AUC_HI}: ${hdRec.dA4.toFixed(0)}-${hdRec.dA6.toFixed(0)} mg\n`;
+                } else {
+                    soap += `PREDICTED SS: Cmax = ${currCmax.toFixed(2)} | Cmin = ${currCmin.toFixed(2)} mcg/mL\n`;
+                    soap += `AUC24 (CL-based) = ${currAuc24.toFixed(1)} mcg·h/mL` + (c.drug === 'vanco' ? ` | AUC24/MIC (MIC=${c.mic}) = ${currAucMic.toFixed(2)} (target ${AUC_LO}-${AUC_HI})` : '') + `\n`;
+                    if (trap) soap += `AUC24 (trapezoidal, Cmax ${trap.cmaxEnd.toFixed(2)} / Cmin ${trap.cminNext.toFixed(2)}) = ${trap.auc24.toFixed(1)} mcg·h/mL\n`;
+                }
+                if (levels.length) soap += `LEVELS: ` + fitRows.map(r => `${fmtDT(r.dt)} obs ${r.obs} / pred ${r.pred.toFixed(2)}`).join(' ; ') + `\n`;
+                else soap += `SS expected ~ ${fmtDT(ssTime)}\n`;
+                if (targetText) soap += `${targetText}\n`;
+                el('progressNoteText').value = soap;
+
+                // ----- chart -----
+                const totalH = Math.ceil(Math.min(Math.max(isHD ? 24 * 14 : 96, maxObs + 24, isHD ? 0 : ssHours + 2 * (c.tau || 24)), 720));
+                const step = totalH <= 150 ? 0.5 : 1;
+                const chartSched = buildSchedule(c, totalH + 1);
+                const chartModel = { V, clBase, extra: c.extra, clHD, infusions: chartSched.infusions, hd: chartSched.hd };
+                const sim = simulate(chartModel, totalH, { grid: step });
+                const labels = [], conc = [];
+                for (let t = 0; t <= totalH + 1e-9; t += step) {
+                    const tt = Math.min(t, totalH);
+                    const pdte = new Date(c.t0.getTime() + tt * HR);
+                    labels.push(`${pdte.getDate()}/${pdte.getMonth() + 1} ${pad2(pdte.getHours())}:${pad2(pdte.getMinutes())}`);
+                    conc.push(parseFloat(sim.at(tt).toFixed(2)));
+                }
+                const markerData = new Array(labels.length).fill(null);
+                levels.forEach(l => { const i = Math.round(l.t / step); if (i >= 0 && i < markerData.length) markerData[i] = l.c; });
+                const datasets = [
+                    { label: `${drugName} (mcg/mL) — โมเดล`, data: conc, borderColor: '#059669', backgroundColor: 'rgba(5,150,105,0.1)', borderWidth: 2, fill: true, pointRadius: 0 },
+                    { label: 'ค่าที่วัดได้จริง', data: markerData, borderColor: '#2563eb', backgroundColor: '#2563eb', pointRadius: 6, showLine: false }
+                ];
+                const bands = [];
+                if (isHD) {
+                    datasets.push({ label: `pre-HD เป้าต่ำ (${c.hdLo})`, data: new Array(labels.length).fill(c.hdLo), borderColor: '#f59e0b', borderDash: [6, 4], borderWidth: 1, pointRadius: 0, fill: false });
+                    datasets.push({ label: `pre-HD เป้าสูง (${c.hdHi})`, data: new Array(labels.length).fill(c.hdHi), borderColor: '#ef4444', borderDash: [6, 4], borderWidth: 1, pointRadius: 0, fill: false });
+                    chartSched.hd.forEach(h => bands.push([Math.round(h.s / step), Math.min(labels.length - 1, Math.round(h.e / step))]));
+                }
+                const hdBandsPlugin = {
+                    id: 'hdBands',
+                    beforeDatasetsDraw(chart, args, opts) {
+                        const b = (opts && opts.bands) || [];
+                        const { ctx, chartArea, scales } = chart;
+                        if (!chartArea || !scales.x) return;
+                        ctx.save(); ctx.fillStyle = 'rgba(124,58,237,0.13)';
+                        b.forEach(([i0, i1]) => {
+                            const x0 = scales.x.getPixelForValue(i0), x1 = scales.x.getPixelForValue(i1);
+                            ctx.fillRect(x0, chartArea.top, Math.max(2, x1 - x0), chartArea.bottom - chartArea.top);
+                        });
+                        ctx.restore();
+                    }
+                };
+                const ctx = el('antibioticChart').getContext('2d');
+                if (myChart) myChart.destroy();
+                myChart = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels, datasets },
+                    plugins: [hdBandsPlugin],
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { hdBands: { bands } },
+                        scales: {
+                            x: { title: { display: true, text: 'วัน-เวลาจริง (Calendar Timeline)' }, ticks: { maxTicksLimit: 12 } },
+                            y: { title: { display: true, text: 'Concentration (mcg/mL)' }, beginAtZero: true }
+                        }
+                    }
+                });
+                el('chartNote').textContent = isHD ? 'แถบสีม่วง = ช่วงฟอกเลือด (HD) · ยาให้หลังฟอก' : '';
+
+                el('placeholder').classList.add('hidden');
+                el('resultBox').classList.remove('hidden');
+
+                lastResult = {
+                    drug: c.drug, pop: c.pop, mode: c.mode, method: methodDesc,
+                    V, clTot, ke, thalf, auc24: currAuc24, aucMic: currAucMic,
+                    aucTrap: trap ? trap.auc24 : null,
+                    cmax: currCmax, cmin: currCmin, vdFitted, vdSource: vdSourceTxt,
+                    regimen: isHD ? `${c.dose} mg post-HD (${c.hdDays.length}x/wk)` : `${c.dose} mg q${c.tau}h`,
+                    nLevels: levels.length, at: Date.now()
+                };
+                showToast('คำนวณเรียบร้อย');
+                return lastResult;
+            } catch (err) {
+                console.error(err);
+                showToast('เกิดข้อผิดพลาดในการคำนวณ', true);
+                return null;
+            }
+        }
+
+        /* =====================================================================
+           HD calibration
+        ===================================================================== */
+        function calibrateHD() {
+            const pre = numv('hdPre'), post = numv('hdPost'), dur = numv('hdDur');
+            if (isNaN(pre) || isNaN(post) || pre <= post || post <= 0 || isNaN(dur) || dur <= 0) {
+                showToast('ใส่ Pre-HD > Post-HD > 0 และระยะเวลาฟอก', true); return;
+            }
+            const weight = numv('weight');
+            if (isNaN(weight) || weight <= 0) { showToast('กรอกน้ำหนักก่อน', true); return; }
+            let V = 0.7 * weight, src = 'population';
+            if (currentCase && currentCase.vdInd) { V = currentCase.vdInd.value; src = 'Vd เดิมของผู้ป่วย'; }
+            const crcl = numv('resCrCl') || 0;
+            const clBase = (0.00083 * crcl + 0.0044) * (0.7 * weight);
+            const kSess = Math.log(pre / post) / dur;
+            const clHD = Math.max(0, kSess * V - clBase);
+            el('clHD').value = clHD.toFixed(2);
+            showToast(`CL_HD ≈ ${clHD.toFixed(2)} L/hr (Vd ${V.toFixed(1)} L จาก ${src})`);
+        }
+
+        /* =====================================================================
+           Case storage & dashboard
+        ===================================================================== */
+        const FORM_IDS = ['drugChoice','population','gender','age','height','weight','scr','calculationMode','useLoadingDose','loadingDoseVal','ldDate','ldTime','maintDate','maintTime','dose','interval','tinf','mic','measTrough1','trough1Date','trough1Time','vdSource','vdManual','measPeak2','peak2Date','peak2Time','measTrough2','trough2Date','trough2Time','resCrCl','hdFlux','clHD','hdStart','hdDur','hdTargetLo','hdTargetHi','hdPre','hdPost','crrtMode','crrtEff','crrtSc','crrtDown','pdCl','priorCL','priorV','errProp','errAdd','hdDay0','hdDay1','hdDay2','hdDay3','hdDay4','hdDay5','hdDay6'];
+
+        function loadStore() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch (e) { return []; } }
+        function loadCases() { return loadStore().filter(r => !r.deleted); }
+        function saveStore(arr) {
+            try { localStorage.setItem(STORE_KEY, JSON.stringify(arr)); return true; }
+            catch (e) { showToast('บันทึกลงเบราว์เซอร์ไม่ได้ (พื้นที่เต็ม/ถูกบล็อก)', true); return false; }
+        }
+        function collectForm() {
+            const o = {};
+            FORM_IDS.forEach(id => { const e = el(id); if (e) o[id] = e.type === 'checkbox' ? e.checked : e.value; });
+            o.bayRows = readBayesRows();
+            return o;
+        }
+        function applyForm(o) {
+            FORM_IDS.forEach(id => {
+                const e = el(id); if (!e || !(id in o)) return;
+                if (e.type === 'checkbox') e.checked = !!o[id]; else e.value = o[id];
+            });
+            el('bayRows').innerHTML = '';
+            (o.bayRows || []).forEach(r => addBayesRow(r));
+            toggleLoadingDoseInput(); updateVisibility();
+        }
+
+        function refreshCaseSelect() {
+            const cases = loadCases().sort((a, b) => String(a.bed).localeCompare(String(b.bed), undefined, { numeric: true }));
+            const sel = el('caseLoad');
+            const cur = currentCase ? currentCase.an : '';
+            sel.innerHTML = `<option value="">— เปิดเคสที่บันทึกไว้ (${cases.length}) —</option>` +
+                cases.map(r => `<option value="${r.an}" ${r.an === cur ? 'selected' : ''}>${r.bed || '-'} · ${r.an}${r.status === 'stopped' ? ' (จบ)' : ''}</option>`).join('');
+            el('dashCount').textContent = cases.filter(r => r.status !== 'stopped').length;
+        }
+        function updateCaseStatus() {
+            const s = el('caseStatus');
+            if (currentCase) {
+                s.innerHTML = `เปิดเคส <b>${currentCase.bed || '-'} / ${currentCase.an}</b> · บันทึกล่าสุด ${fmtDT(new Date(currentCase.updatedAt))}` +
+                    (currentCase.vdInd ? ` · Vd เดิม ${currentCase.vdInd.value.toFixed(1)} L` : '');
+            } else s.textContent = 'ยังไม่ได้เปิดเคสที่บันทึก (กรอก Bed/AN แล้วกด "คำนวณ + บันทึกเคส")';
+            refreshSavedVdInfo();
+        }
+
+        function loadCaseFromSelect() {
+            const an = el('caseLoad').value;
+            if (!an) return;
+            const rec = loadCases().find(r => r.an === an);
+            if (!rec) return;
+            currentCase = rec;
+            el('caseBed').value = rec.bed || ''; el('caseAN').value = rec.an; el('caseNote').value = rec.note || '';
+            applyForm(rec.form);
+            updateCaseStatus();
+            showToast('เปิดเคสแล้ว — แก้ข้อมูลแล้วกดคำนวณ');
+            showTab('calc');
+        }
+
+        function newCase() {
+            currentCase = null; lastResult = null;
+            ['caseBed', 'caseAN', 'caseNote'].forEach(id => el(id).value = '');
+            ['measTrough1', 'measPeak2', 'measTrough2', 'hdPre', 'hdPost'].forEach(id => el(id).value = '');
+            el('bayRows').innerHTML = ''; if (el('calculationMode').value === 'bayes') addBayesRow();
+            el('caseLoad').value = '';
+            el('resultBox').classList.add('hidden'); el('placeholder').classList.remove('hidden');
+            updateCaseStatus();
+        }
+
+        function saveCase() {
+            const bed = el('caseBed').value.trim(), an = el('caseAN').value.trim();
+            if (!an) { showToast('กรุณากรอก AN ก่อนบันทึก', true); return; }
+            const res = calculateTDM();
+            if (!res) return;
+            const store = loadStore();
+            let rec = store.find(r => r.an === an);
+            const now = Date.now();
+            const dateStr = fmtDT(new Date(now));
+            if (rec && rec.deleted) { store.splice(store.indexOf(rec), 1); rec = null; }
+            if (!rec) { rec = { an, createdAt: now, status: 'active', history: [] }; store.push(rec); }
+            rec.bed = bed; rec.note = el('caseNote').value.trim();
+            rec.updatedAt = now; rec.drug = res.drug; rec.pop = res.pop;
+            rec.form = collectForm();
+            rec.result = res;
+            if (res.vdFitted) rec.vdInd = { value: res.V, method: res.mode === 'bayes' ? 'Bayesian' : '2-Level', date: dateStr };
+            rec.history = (rec.history || []).concat([{ at: now, method: res.method, V: res.V, cl: res.clTot, auc24: res.auc24, aucMic: res.aucMic, regimen: res.regimen }]).slice(-30);
+            if (saveStore(store)) {
+                cloudPush(rec);
+                currentCase = rec;
+                refreshCaseSelect(); updateCaseStatus(); renderDashboard();
+                showToast(`บันทึกเคส ${bed || '-'} / ${an} แล้ว`);
+            }
+        }
+
+        function statusOf(rec) {
+            if (!rec.result || rec.drug !== 'vanco') return 'na';
+            const r = rec.result.aucMic;
+            return r < AUC_LO ? 'low' : r > AUC_HI ? 'high' : 'ok';
+        }
+        const POP_TXT = { standard: '', hd: 'HD', pd: 'PD', crrt: 'CRRT' };
+        const DRUG_TXT = { vanco: 'Vancomycin', gentamicin: 'Gentamicin', amikacin: 'Amikacin' };
+
+        function renderDashboard() {
+            const all = loadCases();
+            const q = (el('dashSearch').value || '').toLowerCase();
+            const dsel = el('dashDrug').value, ssel = el('dashStatus').value, showStopped = el('dashStopped').checked;
+            let list = all.filter(r => (showStopped || r.status !== 'stopped'));
+            if (q) list = list.filter(r => `${r.bed} ${r.an} ${r.note || ''}`.toLowerCase().includes(q));
+            if (dsel) list = list.filter(r => r.drug === dsel);
+            if (ssel) list = list.filter(r => statusOf(r) === ssel);
+            list.sort((a, b) => String(a.bed).localeCompare(String(b.bed), undefined, { numeric: true }));
+
+            const active = all.filter(r => r.status !== 'stopped');
+            const cnt = s => active.filter(r => statusOf(r) === s).length;
+            const stale = active.filter(r => (Date.now() - r.updatedAt) / 86400000 >= 3).length;
+            const tile = (label, val, cls) => `<div class="p-3 rounded-xl border ${cls}"><div class="text-[11px] text-slate-500">${label}</div><div class="text-2xl font-bold">${val}</div></div>`;
+            el('dashTiles').innerHTML =
+                tile('เคสที่ on hand', active.length, 'bg-white border-slate-200') +
+                tile('AUC ในเป้า', cnt('ok'), 'bg-emerald-50 border-emerald-200 text-emerald-800') +
+                tile('AUC ต่ำ', cnt('low'), 'bg-amber-50 border-amber-200 text-amber-800') +
+                tile('AUC สูง', cnt('high'), 'bg-rose-50 border-rose-200 text-rose-800') +
+                tile('ไม่อัปเดต ≥ 3 วัน', stale, 'bg-slate-50 border-slate-300 text-slate-700');
+
+            const badge = s => ({
+                ok: '<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">ในเป้า</span>',
+                low: '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">ต่ำ</span>',
+                high: '<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded font-bold">สูง</span>', na: ''
+            }[s]);
+            el('dashBody').innerHTML = list.length ? list.map(r => {
+                const res = r.result || {}; const days = (Date.now() - r.updatedAt) / 86400000;
+                return `<tr class="${r.status === 'stopped' ? 'opacity-50' : ''}">
+                    <td class="p-2.5 font-bold">${r.bed || '-'}</td>
+                    <td class="p-2.5">${r.an}${r.note ? `<div class="text-[10px] text-slate-500">${r.note}</div>` : ''}</td>
+                    <td class="p-2.5">${DRUG_TXT[r.drug] || r.drug} ${POP_TXT[r.pop] ? `<span class="bg-violet-100 text-violet-800 px-1.5 rounded">${POP_TXT[r.pop]}</span>` : ''}</td>
+                    <td class="p-2.5">${res.regimen || ''}</td>
+                    <td class="p-2.5">${r.vdInd ? `<b>${r.vdInd.value.toFixed(1)}</b> <span class="text-[10px] text-slate-500">(${r.vdInd.method})</span>` : `${f1(res.V)} <span class="text-[10px] text-slate-400">(pop)</span>`}</td>
+                    <td class="p-2.5">${f2(res.clTot)}</td>
+                    <td class="p-2.5">${f1(res.auc24)}${r.drug === 'vanco' ? ` (${f2(res.aucMic)}) ${badge(statusOf(r))}` : ''}</td>
+                    <td class="p-2.5 text-[11px]">${(res.method || '').split(' (')[0]}</td>
+                    <td class="p-2.5 ${days >= 3 ? 'text-amber-700 font-semibold' : ''}">${fmtDT(new Date(r.updatedAt))}</td>
+                    <td class="p-2.5 whitespace-nowrap">
+                        <button onclick="openCase('${r.an}')" class="px-2 py-1 rounded bg-blue-600 text-white mr-1">เปิด</button>
+                        <button onclick="toggleStopped('${r.an}')" class="px-2 py-1 rounded bg-slate-200 mr-1">${r.status === 'stopped' ? 'เปิดใหม่' : 'จบ'}</button>
+                        <button onclick="deleteCase('${r.an}')" class="px-2 py-1 rounded bg-rose-100 text-rose-700"><i class="fa-solid fa-trash"></i></button>
+                    </td></tr>`;
+            }).join('') : `<tr><td colspan="10" class="p-6 text-center text-slate-400">ยังไม่มีเคส</td></tr>`;
+
+            // chart (vancomycin, active)
+            const vlist = list.filter(r => r.drug === 'vanco' && r.result && r.status !== 'stopped');
+            const colors = vlist.map(r => ({ ok: '#10b981', low: '#f59e0b', high: '#ef4444' }[statusOf(r)] || '#94a3b8'));
+            if (dashChart) dashChart.destroy();
+            const cvs = el('dashChart');
+            if (cvs && typeof Chart !== 'undefined') {
+                dashChart = new Chart(cvs.getContext('2d'), {
+                    type: 'bar',
+                    data: { labels: vlist.map(r => `${r.bed || '-'} (${r.an})`), datasets: [{ label: 'AUC24/MIC', data: vlist.map(r => +r.result.aucMic.toFixed(1)), backgroundColor: colors }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'AUC24/MIC' } } } }
+                });
+            }
+        }
+
+        function openCase(an) { el('caseLoad').value = an; loadCaseFromSelect(); }
+        function toggleStopped(an) {
+            const s = loadStore(); const r = s.find(x => x.an === an); if (!r) return;
+            r.status = r.status === 'stopped' ? 'active' : 'stopped'; r.updatedAt = Date.now(); saveStore(s); cloudPush(r); refreshCaseSelect(); renderDashboard();
+        }
+        function deleteCase(an) {
+            if (!confirm(`ลบเคส AN ${an} ถาวร?`)) return;
+            const st = loadStore(); const i = st.findIndex(x => x.an === an);
+            const tomb = { an, deleted: true, updatedAt: Date.now() };
+            if (i >= 0) st[i] = tomb; else st.push(tomb);
+            saveStore(st); cloudPush(tomb);
+            if (currentCase && currentCase.an === an) { currentCase = null; updateCaseStatus(); }
+            refreshCaseSelect(); renderDashboard();
+        }
+        function exportCases() {
+            const blob = new Blob([JSON.stringify(loadCases(), null, 2)], { type: 'application/json' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+            a.download = `tdm-cases-${localDateStr()}.json`; a.click();
+        }
+        function importCases(ev) {
+            const file = ev.target.files[0]; if (!file) return;
+            const rd = new FileReader();
+            rd.onload = () => {
+                try {
+                    const arr = JSON.parse(rd.result);
+                    if (!Array.isArray(arr)) throw new Error('bad');
+                    const store = loadStore();
+                    let n = 0;
+                    arr.forEach(r => { if (!r || !r.an) return; const i = store.findIndex(x => x.an === r.an); if (i >= 0) { if ((r.updatedAt || 0) > (store[i].updatedAt || 0)) store[i] = r; } else store.push(r); n++; });
+                    saveStore(store); refreshCaseSelect(); renderDashboard(); showToast(`นำเข้า ${n} เคสแล้ว`); cloudSync(false);
+                } catch (e) { showToast('ไฟล์ไม่ถูกต้อง', true); }
+            };
+            rd.readAsText(file); ev.target.value = '';
+        }
+
+        function showTab(tab) {
+            el('tabCalc').classList.toggle('hidden', tab !== 'calc');
+            el('tabDash').classList.toggle('hidden', tab !== 'dash');
+            el('tabBtnCalc').classList.toggle('active', tab === 'calc');
+            el('tabBtnDash').classList.toggle('active', tab === 'dash');
+            if (tab === 'dash') renderDashboard();
+        }
+
+        /* =====================================================================
+           Misc
+        ===================================================================== */
+        function copyProgressNote() {
+            const note = el('progressNoteText');
+            note.select();
+            const done = () => showToast('คัดลอก Progress Note แล้ว');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(note.value).then(done).catch(() => { document.execCommand('copy'); done(); });
+            } else { document.execCommand('copy'); done(); }
+        }
+
+        function downloadStandaloneHTML() {
+            const blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'antibiotic-tdm-full.html';
+            a.click();
+            showToast('ดาวน์โหลดไฟล์เว็บเรียบร้อย');
+        }
+
+        /* =====================================================================
+           Cloud sync (Cloudflare Pages Functions + D1, ป้องกันด้วย Cloudflare Access)
+           - เก็บทั้งในเครื่อง (localStorage) และบน Cloud; ใช้ last-write-wins ตาม updatedAt
+           - ลบ = tombstone (ไม่มีข้อมูลผู้ป่วยเหลือ) เพื่อให้อุปกรณ์อื่นรู้ว่าลบแล้ว
+        ===================================================================== */
+        const cloud = { state: 'unknown', user: '', busy: false };
+
+        function setCloud(state, extra) {
+            cloud.state = state; if (extra) cloud.user = extra;
+            const t = el('cloudText'), b = el('cloudBadge');
+            if (!t || !b) return;
+            const map = {
+                online:       ['Cloud: ซิงก์แล้ว', 'bg-emerald-600'],
+                syncing:      ['Cloud: กำลังซิงก์…', 'bg-sky-600'],
+                offline:      ['Cloud: ออฟไลน์ (เก็บในเครื่อง)', 'bg-slate-700'],
+                unconfigured: ['Cloud: ยังไม่ตั้งค่า', 'bg-amber-600'],
+                unauth:       ['Cloud: ต้องเข้าสู่ระบบ', 'bg-rose-600'],
+                unknown:      ['Cloud: …', 'bg-slate-700']
+            };
+            const [txt, cls] = map[state] || map.unknown;
+            t.textContent = txt;
+            b.className = `px-3 py-2 rounded-lg text-xs font-semibold text-white ${cls}`;
+            b.title = state === 'online' ? `เข้าสู่ระบบเป็น ${cloud.user} — กดเพื่อซิงก์ตอนนี้` : 'กดเพื่อลองซิงก์กับ Cloudflare';
+            const note = el('cloudNote');
+            if (note) note.textContent = state === 'online'
+                ? `ข้อมูลเคสซิงก์กับ Cloudflare D1 แล้ว (ผู้ใช้: ${cloud.user})`
+                : 'ข้อมูลเคสเก็บในเบราว์เซอร์เครื่องนี้ (ยังไม่ได้เชื่อม Cloudflare)';
+        }
+
+        async function cloudFetch(path, opts) {
+            const res = await fetch(path, Object.assign({ credentials: 'same-origin', headers: { 'content-type': 'application/json' } }, opts || {}));
+            return res;
+        }
+
+        async function cloudPing() {
+            if (location.protocol === 'file:') { setCloud('offline'); return null; }
+            let res;
+            try { res = await cloudFetch('/api/me'); } catch (e) { setCloud('offline'); return null; }
+            if (res.status === 503) { setCloud('unconfigured'); return null; }
+            if (res.status === 401 || res.status === 403) { setCloud('unauth'); return null; }
+            if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) { setCloud('offline'); return null; }
+            const info = await res.json();
+            return info;
+        }
+
+        async function cloudSync(manual) {
+            if (cloud.busy) return;
+            cloud.busy = true;
+            try {
+                const info = await cloudPing();
+                if (!info) { if (manual) showToast(el('cloudText').textContent, true); return; }
+                setCloud('syncing');
+                const res = await cloudFetch('/api/cases');
+                if (!res.ok) throw new Error('list_failed');
+                const remote = (await res.json()).cases || [];
+                const local = loadStore();
+                const map = new Map(local.map(r => [r.an, r]));
+                remote.forEach(r => { const l = map.get(r.an); if (!l || (r.updatedAt || 0) > (l.updatedAt || 0)) map.set(r.an, r); });
+                const remoteBy = new Map(remote.map(r => [r.an, r]));
+                const toPush = local.filter(l => { const r = remoteBy.get(l.an); return !r || (l.updatedAt || 0) > (r.updatedAt || 0); });
+                for (const rec of toPush) {
+                    const put = await cloudFetch('/api/cases/' + encodeURIComponent(rec.an), { method: 'PUT', body: JSON.stringify(rec) });
+                    if (put.status === 409) { const j = await put.json(); if (j.server) map.set(rec.an, j.server); }
+                    else if (!put.ok) throw new Error('push_failed');
+                }
+                saveStore([...map.values()]);
+                if (currentCase) { const cur = map.get(currentCase.an); currentCase = cur && !cur.deleted ? cur : currentCase; }
+                setCloud('online', info.user || '');
+                refreshCaseSelect(); updateCaseStatus(); renderDashboard();
+                if (manual) showToast(`ซิงก์แล้ว (ดึง ${remote.length} / ส่งขึ้น ${toPush.length})`);
+            } catch (e) {
+                console.error(e); setCloud('offline');
+                if (manual) showToast('ซิงก์ไม่สำเร็จ — ข้อมูลยังอยู่ในเครื่อง', true);
+            } finally { cloud.busy = false; }
+        }
+
+        async function cloudPush(rec) {
+            if (cloud.state === 'offline' || cloud.state === 'unconfigured' || cloud.state === 'unauth' || location.protocol === 'file:') {
+                // ลองซิงก์เต็มรอบ เผื่อเพิ่งกลับมาออนไลน์
+                cloudSync(false); return;
+            }
+            try {
+                const put = await cloudFetch('/api/cases/' + encodeURIComponent(rec.an), { method: 'PUT', body: JSON.stringify(rec) });
+                if (put.status === 409) { cloudSync(false); return; }
+                if (!put.ok) throw new Error('push_failed');
+                setCloud('online');
+            } catch (e) { setCloud('offline'); }
+        }
+
+        /* =====================================================================
+           ตัวอย่างเวลาเจาะที่ถูกต้องตามโมเดล (คำนวณจากตารางยาที่กรอกอยู่)
+        ===================================================================== */
+        let sampleSuggest = {};      // เวลาที่แนะนำ (Date) สำหรับปุ่ม "ใช้เวลานี้"
+        const addH = (d, h) => new Date(d.getTime() + h * HR);
+        const timeStr = d => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+        const THDAY = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+        const fmtDay = d => `${THDAY[d.getDay()]} ${fmtDT(d)}`;
+
+        function guideCtx() {
+            const g = {};
+            g.drug = el('drugChoice').value;
+            g.pop = g.drug === 'vanco' ? el('population').value : 'standard';
+            g.mode = el('calculationMode').value;
+            g.tau = numv('interval'); g.tinf = numv('tinf');
+            const md = el('maintDate').value;
+            if (!md || isNaN(g.tinf) || g.tinf <= 0) return null;
+            if (g.pop !== 'hd' && (isNaN(g.tau) || g.tau <= 0)) return null;
+            g.M = parseDT(md, el('maintTime').value);
+            g.useLD = el('useLoadingDose').checked;
+            if (g.useLD) { const ld = el('ldDate').value; if (!ld) return null; g.t0 = parseDT(ld, el('ldTime').value); }
+            else g.t0 = g.M;
+            g.doseStart = n => g.useLD
+                ? (n === 1 ? g.t0 : addH(g.M, (n - 2) * g.tau))
+                : addH(g.M, (n - 1) * g.tau);
+            return g;
+        }
+
+        function sRow(color, label, timeTxt, note, applyKey) {
+            return `<div class="p-2.5 rounded-lg border ${color} space-y-0.5">
+                <div class="flex flex-wrap items-center justify-between gap-1">
+                    <span class="font-bold">${label}</span>
+                    ${applyKey ? `<button onclick="applySample('${applyKey}')" class="px-2 py-0.5 rounded bg-white border text-[11px] font-semibold hover:bg-slate-50">ใช้เวลานี้</button>` : ''}
+                </div>
+                <div class="font-semibold">${timeTxt}</div>
+                <div class="text-[11px] text-slate-600">${note}</div></div>`;
+        }
+
+        function renderSamplingGuide() {
+            const box = el('sampleBody'); if (!box) return;
+            const g = guideCtx();
+            sampleSuggest = {};
+            if (!g) { box.innerHTML = '<p class="text-slate-500">กรอกวัน-เวลาเริ่มยา, Interval และ Infusion เพื่อดูตัวอย่างเวลาเจาะที่คำนวณจากตารางยาของคุณ</p>'; return; }
+
+            const G = 'bg-emerald-50 border-emerald-200', B = 'bg-blue-50 border-blue-200', V = 'bg-violet-50 border-violet-200', A = 'bg-amber-50 border-amber-200';
+            const isVan = g.drug === 'vanco';
+            let rows = [], head = '';
+
+            if (g.pop === 'hd') {
+                const c = { t0: g.t0, hdDays: [0, 1, 2, 3, 4, 5, 6].filter(d => el('hdDay' + d).checked), hdDur: numv('hdDur') };
+                const [hh, mm] = (el('hdStart').value || '08:00').split(':').map(Number);
+                c.hdStartH = hh; c.hdStartM = mm;
+                if (!c.hdDays.length || isNaN(c.hdDur)) { box.innerHTML = '<p class="text-slate-500">เลือกวันและระยะเวลาฟอกเลือดก่อน</p>'; return; }
+                const sess = sessionsFromDates(c, 24 * 21).filter(s => addH(g.t0, s.e) > g.t0).map(s => ({ s: addH(g.t0, s.s), e: addH(g.t0, s.e) }));
+                const first = sess.find(x => x.s > g.t0) || sess[0], i1 = sess.indexOf(first), second = sess[i1 + 1];
+                head = 'Intermittent HD — ยา vancomycin ให้หลังฟอก';
+                if (second) {
+                    rows.push(sRow(V, 'Pre-HD level (ก่อน HD ครั้งที่ 2 หลัง LD)', `${fmtDay(addH(second.s, -0.25))}  (ก่อนเริ่มฟอก)`,
+                        'เจาะก่อนต่อเครื่อง (เช่น พร้อม lab เช้า) — ห้ามเจาะหลังเริ่มฟอก; ใช้ปรับขนาดยา post-HD (โปรโตคอล UNMC: เจาะก่อน HD ครั้งที่ 2 หลัง load และเจาะซ้ำก่อน HD ครั้งถัดไปเมื่อเปลี่ยนโดส)', 'hdpre'));
+                    rows.push(sRow(V, 'Post-HD level (เฉพาะคาลิเบรต CL_HD)', `${fmtDay(addH(second.e, 4))}  (≥ 4 ชม. หลังฟอกเสร็จ)`,
+                        'รอ ≥ 4 ชม. ให้ยากระจายกลับ (rebound) — ใช้คู่กับ pre-HD ของรอบเดียวกันในช่อง "คาลิเบรต CL_HD"; ถ้าให้ยา post-HD ไปแล้วก่อนเจาะ ให้ใช้โหมด Bayesian ใส่เวลาเจาะจริงแทน (โมเดลนับโดสนั้นให้เอง)'));
+                }
+                const third = sess[i1 + 2];
+                if (third) rows.push(sRow(G, 'Pre-HD รายสัปดาห์ (เมื่อค่าคงที่)', `${fmtDay(addH(third.s, -0.25))}`, 'เมื่อได้ขนาดยาคงที่แล้วเจาะ pre-HD อย่างน้อยสัปดาห์ละครั้ง (ควรเป็นวันที่ฟอกห่างสุด เช่น วันจันทร์ ซึ่งเป็น pre-HD ต่ำสุด)'));
+                rows.push(sRow(A, 'โหมดที่เหมาะ', 'Bayesian (หลายระดับ) หรือ 1-Level + Vd เดิม', 'Bayesian ใช้ pre-HD, post-HD และระดับอื่นรวมกันได้ โดยโมเดลคำนวณผลของการฟอกตามเวลาจริง'));
+            } else if (g.pop === 'crrt') {
+                head = 'CRRT — ระดับยาเปลี่ยนตาม effluent/downtime';
+                rows.push(sRow(V, 'ระดับที่ ~24 ชม. หลังเริ่มยา', fmtDay(addH(g.t0, 24)), 'ประเมินว่าถึงเป้าหรือยัง (งานวิจัยใน ICU พบว่าราวครึ่งหนึ่งยังต่ำกว่าเป้าที่ 24 ชม.)'));
+                const n = 3; const S = g.doseStart(n);
+                sampleSuggest = { trough1: addH(S, -0.5) };
+                rows.push(sRow(G, `Trough ก่อนโดสที่ ${n}`, fmtDay(addH(S, -0.5)), 'เจาะภายใน 30 นาทีก่อนโดสถัดไป', 'trough1'));
+                rows.push(sRow(A, 'หลังเปลี่ยน effluent / filter ล้ม', 'เจาะซ้ำ + แก้ค่า CRRT ในแอปแล้วคำนวณใหม่', 'โมเดลใช้ CL จาก CRRT คงที่ — ถ้า downtime หรือ effluent เปลี่ยน ค่าที่ fit ไว้จะไม่ตรง'));
+            } else if (g.pop === 'pd') {
+                head = 'PD — แนะนำเจาะ random level เป็นช่วงๆ';
+                const base = g.M;
+                sampleSuggest = { trough1: addH(base, 72) };
+                rows.push(sRow(V, 'Random level รอบแรก', `${fmtDay(addH(base, 72))}  (≈ วันที่ 3 หลังให้ยา)`, 'เจาะหลังจบ exchange อย่างน้อย 4 ชม. (แนวทาง IP vancomycin หลายแห่ง); เจาะก่อนให้โดสที่ 2', 'trough1'));
+                rows.push(sRow(G, 'รอบถัดไป', `${fmtDay(addH(base, 96))} ถึง ${fmtDay(addH(base, 120))}`, 'ทุก 3–5 วัน; หลาย protocol พิจารณาให้ซ้ำเมื่อระดับ ≤ 15 mcg/mL (ISPD 2022 ไม่ระบุเป้าแล้ว — ตามนโยบายหน่วย)'));
+                rows.push(sRow(A, 'โหมดที่เหมาะ', '1-Level หรือ Bayesian', 'ใส่ค่า random level + เวลาเจาะจริง โมเดลคำนวณจากตารางยาให้ (ไม่ต้องรอ trough แท้)'));
+            } else {
+                // ทั่วไป
+                const n = g.tau >= 24 ? 3 : 4;      // โดสที่ใกล้ steady-state
+                const S = g.doseStart(n), Sp = g.doseStart(n - 1);
+                const E = addH(Sp, g.tinf);
+                const trough = addH(S, -0.5);
+                const peakOff = isVan ? (g.tau >= 8 ? 2 : 1) : 0.5;
+                const peak = addH(E, peakOff);
+                const doseNote = g.useLD ? '(นับ LD เป็นโดสที่ 1)' : '';
+                sampleSuggest = { trough1: trough, peak2: peak, trough2: trough, bayesA: addH(g.doseStart(2), g.tinf + (isVan ? 2 : 0.5)), bayesB: trough };
+                head = `${isVan ? 'Vancomycin' : 'Aminoglycoside'} ทั่วไป`;
+                const troughNote = isVan
+                    ? 'ภายใน 30 นาทีก่อนโดสถัดไปเหมาะสุด (ถ้า q≤12h ยอมรับถึง 1 ชม. ก่อน); เจาะหลังโดสที่ 3–4 เพื่อใกล้ steady-state (q≥24h เจาะก่อนโดสที่ 3)'
+                    : 'ภายใน 30 นาทีก่อนโดสถัดไป (ยอมรับ 30–60 นาที); เจาะคู่ peak–trough หลังโดสที่ 4 หากไตและสถานะน้ำคงที่';
+                const peakNote = isVan
+                    ? 'หลังหยุด infusion ≥ 1 ชม. (แนะนำ 1–2 ชม.) เพื่อพ้นช่วง distribution; ต้องอยู่รอบยาเดียวกับ trough'
+                    : 'เหมาะสุด 30–60 นาทีหลังหยุด infusion (ยอมรับ 60–120 นาที); ต้องอยู่รอบยาเดียวกับ trough';
+
+                if (g.mode === 'empirical') {
+                    rows.push(sRow(G, `แผนเจาะ trough ${doseNote}`, `${fmtDay(trough)}  (ก่อนโดสที่ ${n})`, troughNote, 'trough1'));
+                    rows.push(sRow(B, 'แผนเจาะ Peak + Trough (AUC)', `Peak ${fmtDay(peak)}  →  Trough ${fmtDay(trough)}`, peakNote, 'level2'));
+                } else if (g.mode === 'level1') {
+                    rows.push(sRow(G, `1-Level: Trough ${doseNote}`, `${fmtDay(trough)}  (ก่อนโดสที่ ${n})`, troughNote + ' — ถ้ามี Vd เดิมของผู้ป่วย ใช้ตัวเลือก "Vd เดิม" เพื่อคุม Vd', 'trough1'));
+                    if (!isVan && g.tau >= 24) rows.push(sRow(V, 'ทางเลือกสำหรับ once-daily: random level หลังโดสแรก', `${fmtDay(addH(g.t0, g.tinf + 10))}  (≈ 6–14 ชม. หลังหยุด infusion)`, 'ใช้ระดับเดียวที่ 6–14 ชม. หลังโดสแรกตามแนวทาง once-daily บางแห่ง (ใส่เวลาเจาะจริง)'));
+                    if (isVan) rows.push(sRow(A, 'ไตไม่คงที่', `ระดับ ${fmtDay(addH(g.t0, 24))} ถึง ${fmtDay(addH(g.t0, 48))}`, 'ผู้ป่วยไตเปลี่ยนเร็ว/AKI: เจาะที่ 24–48 ชม. แล้วปรับขนาด/ช่วงห่างตามระดับ'));
+                } else if (g.mode === 'level2') {
+                    rows.push(sRow(B, `Peak (หลังหยุด infusion ${peakOff} ชม.)`, `${fmtDay(peak)}  (รอบโดสที่ ${n - 1})`, peakNote, 'level2'));
+                    rows.push(sRow(G, `Trough (ก่อนโดสที่ ${n})`, `${fmtDay(trough)}`, troughNote + ' — ห่างจาก peak อย่างน้อย 1 half-life จะแม่นกว่า', 'level2'));
+                } else if (g.mode === 'bayes') {
+                    rows.push(sRow('bg-fuchsia-50 border-fuchsia-200', 'ระดับ 1 (post-distribution)', `${fmtDay(sampleSuggest.bayesA)}  (หลังโดสที่ 2)`, 'Bayesian ยืดหยุ่นเรื่องเวลา แต่ควรเจาะหลัง distribution (vancomycin ≥1–2 ชม. หลังหยุด infusion) และบันทึกเวลาเริ่ม/หยุด infusion จริง', 'bayes'));
+                    rows.push(sRow(G, 'ระดับ 2 (trough)', `${fmtDay(trough)}  (ก่อนโดสที่ ${n})`, 'แนวทาง ASHP/IDSA 2020: Bayesian ใช้ 1–2 ระดับ โดยควรมี trough อย่างน้อย 1 ระดับ; 2 ระดับดีกว่า 1', 'bayes'));
+                    rows.push(sRow(A, 'ระดับเดียวก็ได้', 'Trough ก่อนโดสที่ 3–4', 'ถ้าเจาะได้ครั้งเดียว ให้เป็น trough; ระดับ random ใช้ได้เมื่อรู้เวลาโดสล่าสุดแน่นอน'));
+                }
+            }
+
+            const tips = `<ul class="list-disc pl-4 text-[11px] text-slate-600 space-y-0.5">
+                <li>บันทึกเวลาเริ่ม–หยุดให้ยาและเวลาเจาะ <b>จริง</b> (นาที) — เวลาเคลื่อน 15 นาทีที่ peak ทำให้ค่าเปลี่ยนได้มาก</li>
+                <li>เจาะจากแขน/lumen คนละข้างกับที่ให้ยา; ล้างสายก่อนเจาะถ้าต้องใช้ line เดิม</li>
+                <li>Trough ที่เจาะเร็วเกินไปหรือ peak ที่เจาะในช่วง distribution จะทำให้ ke / Vd / AUC เพี้ยน</li>
+                <li>ถ้าเวลาไม่ตรงตัวอย่าง ใช้เวลาจริงใส่ในแอปได้เลย โดยเฉพาะโหมด 1-Level และ Bayesian</li></ul>`;
+            box.innerHTML = `<div class="font-semibold text-slate-700 mb-1">${head}</div><div class="space-y-2">${rows.join('')}</div><div class="mt-2">${tips}</div>
+                <p class="text-[10px] text-slate-400 mt-2">อ้างอิง: ASHP/IDSA/PIDS/SIDP 2020 vancomycin consensus; Wake Forest CAUSE vancomycin & aminoglycoside monitoring; UNMC & Stanford HD protocols; ISPD/IP antibiotic guidance; Karger 2023 (CRRT) — ปรับให้ตรงกับนโยบายโรงพยาบาล</p>`;
+        }
+
+        function applySample(key) {
+            const s = sampleSuggest;
+            const setDT = (dId, tId, d) => { el(dId).value = localDateStr(d); el(tId).value = timeStr(d); };
+            if (key === 'trough1' && s.trough1) { el('calculationMode').value = 'level1'; toggleTDMInputs(); setDT('trough1Date', 'trough1Time', s.trough1); }
+            else if (key === 'level2' && s.peak2) { el('calculationMode').value = 'level2'; toggleTDMInputs(); setDT('peak2Date', 'peak2Time', s.peak2); setDT('trough2Date', 'trough2Time', s.trough2); }
+            else if (key === 'bayes' && s.bayesA) {
+                el('calculationMode').value = 'bayes'; toggleTDMInputs();
+                el('bayRows').innerHTML = '';
+                [s.bayesA, s.bayesB].forEach(d => addBayesRow({ date: localDateStr(d), time: timeStr(d), val: '' }));
+            } else if (key === 'hdpre') { /* เวลาแสดงเพื่อวางแผนเจาะ — ผู้ใช้กรอกค่าเองในโหมด Bayesian/1-Level */ showToast('นำเวลาไปใส่ในช่องระดับยาของโหมด 1-Level/Bayesian ได้'); return; }
+            showToast('ใส่เวลาแนะนำแล้ว — กรอกค่าระดับยาที่ได้จริง');
+            renderSamplingGuide();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const today = localDateStr();
+            ['ldDate', 'maintDate', 'trough1Date', 'peak2Date', 'trough2Date'].forEach(id => { el(id).value = today; });
+            onDrugChange();
+            toggleLoadingDoseInput();
+            updateCrrtCl();
+            refreshCaseSelect();
+            updateCaseStatus();
+            renderSamplingGuide();
+            const left = document.querySelector('#tabCalc section');
+            if (left) { left.addEventListener('input', renderSamplingGuide); left.addEventListener('change', renderSamplingGuide); }
+            setCloud('unknown');
+            cloudSync(false);
+            setInterval(() => { if (!document.hidden) cloudSync(false); }, 120000);
+            window.addEventListener('focus', () => cloudSync(false));
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+name = "pharmcare"
+pages_build_output_dir = "public"
+compatibility_date = "2026-11-01"
+
+# ฐานข้อมูลเก็บเคส (สร้างไว้แล้วในบัญชี Cloudflare)
+[[d1_databases]]
+binding = "DB"
+database_name = "pharmcare-tdm"
+database_id = "0df351e9-11cb-4c77-b016-ad9f5da73994"
+
+# ตัวแปรที่ต้องตั้งใน Pages → Settings → Variables and Secrets (ไม่ใส่ในไฟล์นี้):
+#   TEAM_DOMAIN = https://<ชื่อทีม>.cloudflareaccess.com
+#   POLICY_AUD  = <Application Audience (AUD) tag ของ Access application>
